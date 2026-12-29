@@ -1,0 +1,5 @@
+/doctor
+/doctor-minimal
+/builtin/*.wasm
+/checks/**/*.wasm
+/checks/*.wasm

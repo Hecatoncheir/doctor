@@ -1,0 +1,126 @@
+package main
+
+import (
+	"context"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"testing"
+
+	"github.com/Hecatoncheir/doctor/internal/app"
+	"github.com/Hecatoncheir/doctor/internal/catalog"
+	"github.com/Hecatoncheir/doctor/internal/host"
+	"github.com/Hecatoncheir/doctor/internal/packages"
+	"github.com/Hecatoncheir/doctor/internal/repository"
+	"github.com/Hecatoncheir/doctor/internal/wasm"
+)
+
+func newTestApp(t *testing.T) *app.App {
+	ctx := t.Context()
+	e, err := wasm.New(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { e.Close(context.Background()) })
+	dir := t.TempDir()
+	return &app.App{Catalog: &catalog.Catalog{Engine: e}, System: host.Detect(), Manager: packages.New("arch"), Directory: filepath.Join(dir, "checks"), Config: filepath.Join(dir, "config.json")}
+}
+
+func buildExample(t *testing.T, dir, name string) string {
+	t.Helper()
+	path := filepath.Join(dir, name+".wasm")
+	cmd := exec.Command("go", "build", "-o", path, "./examples/"+name)
+	cmd.Env = append(os.Environ(), "GOOS=wasip1", "GOARCH=wasm", "CGO_ENABLED=0")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v %s", err, out)
+	}
+	return path
+}
+
+func TestDropIn(t *testing.T) {
+	a := newTestApp(t)
+	ctx := t.Context()
+	dir := filepath.Join(a.Directory, "storage")
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	buildExample(t, dir, "sdk")
+	buildExample(t, a.Directory, "hello")
+	if err := os.WriteFile(filepath.Join(dir, "malformed.wasm"), []byte("bad"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	a.Catalog.Directory(ctx, a.Directory)
+	r := a.Run(ctx, "")
+	if len(r.Results) != 2 || len(r.Errors) != 1 || r.Code() != 2 {
+		t.Fatal(r)
+	}
+	if r.Results[0].Status != "INFO" || r.Results[1].ID != "storage.reserve" || r.Results[1].Status == "ERROR" {
+		t.Fatal(r)
+	}
+	if err := a.Save(app.Settings{Selected: map[string]bool{"storage.reserve": false}}); err != nil {
+		t.Fatal(err)
+	}
+	a.Settings = app.Settings{}
+	if err := a.Read(); err != nil {
+		t.Fatal(err)
+	}
+	if len(a.Run(ctx, "").Results) != 1 || len(a.Run(ctx, "storage").Results) != 1 {
+		t.Fatal("не применились настройки или фильтр")
+	}
+}
+
+func TestGit(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("нет Git")
+	}
+	a := newTestApp(t)
+	repo := t.TempDir()
+	git := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", args...)
+		cmd.Dir = repo
+		cmd.Env = append(os.Environ(), "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL="+os.DevNull)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("%v %s", err, out)
+		}
+	}
+	git("init", "--template=")
+	buildExample(t, repo, "hello")
+	git("add", "hello.wasm")
+	git("-c", "user.name=Doctor", "-c", "user.email=test@example.invalid", "commit", "-m", "example")
+	files, err := repository.Fetch(t.Context(), "file://"+repo, a.Catalog)
+	if err != nil || len(files) != 1 {
+		t.Fatalf("загрузка: %v", err)
+	}
+	if err := repository.Save(a.Directory, files); err != nil {
+		t.Fatal(err)
+	}
+	if err := repository.Save(a.Directory, files); err == nil {
+		t.Fatal("разрешена перезапись")
+	}
+	a.Catalog.Directory(t.Context(), a.Directory)
+	if r := a.Run(t.Context(), ""); len(r.Results) != 1 || r.Results[0].ID != "example.hello" || r.Code() != 0 {
+		t.Fatal(r)
+	}
+	if _, err := repository.Fetch(t.Context(), "file://"+repo, a.Catalog); err == nil {
+		t.Fatal("пропущен конфликт ID")
+	}
+}
+
+func TestRecommendation(t *testing.T) {
+	a := newTestApp(t)
+	a.System = host.System{OS: "linux", Distro: "arch", NVMe: true}
+	a.Scan(t.Context(), bundled, "", true)
+	if len(a.Entries) == 0 {
+		t.Skip("минимальная сборка")
+	}
+	a.Manager.Available = func(string) bool { return false }
+	r := a.Run(t.Context(), "storage.nvme")
+	if len(r.Results) != 1 || r.Results[0].Status != "SKIP" || len(r.Recommendations) != 1 || r.Recommendations[0].Packages["arch"] != "nvme-cli" {
+		t.Fatal(r)
+	}
+	a.System.NVMe = false
+	if len(a.Run(t.Context(), "storage.nvme").Recommendations) != 0 {
+		t.Fatal("предложен инструмент без устройства")
+	}
+}
