@@ -1,0 +1,135 @@
+name: Выпуск Doctor
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  VERSION: ${{ github.event_name == 'push' && github.ref_name || 'v0.0.0-ci.1' }}
+
+jobs:
+  build:
+    if: github.event.deleted != true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Проверить тег и обработку журнала изменений
+        run: |
+          python3 -B -m unittest discover -s packaging
+          python3 packaging/release.py "$VERSION" > notes.md
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.26.x'
+      - name: Проверить Doctor и SDK
+        run: make -j2 test vet
+      - name: Собрать обе версии для трёх ОС
+        run: |
+          for os in linux windows darwin; do
+            for arch in amd64 arm64; do
+              CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" make -j2 assets VERSION="$VERSION"
+            done
+          done
+      - name: Собрать установщики Windows и Linux и проверить установку на Linux
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends makeself nsis
+          for arch in amd64 arm64; do
+            makensis -V2 "-DVERSION=$VERSION" "-DARCH=$arch" packaging/windows.nsi
+          done
+          bash packaging/linux.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: binaries
+          path: dist/
+          if-no-files-found: error
+          retention-days: 3
+
+  windows:
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: binaries
+          path: dist
+      - name: Проверить установку и запуск на Windows
+        shell: pwsh
+        run: |
+          $setup = ".\dist\Doctor-$env:VERSION-windows-amd64-setup.exe"
+          $result = Start-Process $setup -ArgumentList '/S' -Wait -PassThru
+          if ($result.ExitCode -ne 0) { throw "Ошибка установки" }
+          $app = "$env:LOCALAPPDATA\Programs\Doctor\doctor.exe"
+          if ((Get-FileHash $app).Hash -ne (Get-FileHash .\dist\doctor-windows-amd64.exe).Hash) {
+            throw "Файл после установки отличается от исходного"
+          }
+          if ((& $app version) -ne "doctor $env:VERSION") { throw "Неверная версия" }
+          & $app list --json
+
+  macos:
+    needs: build
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: binaries
+          path: dist
+      - name: Собрать образ и проверить установку на macOS
+        run: bash packaging/macos.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dmg
+          path: dist/*.dmg
+          if-no-files-found: error
+          retention-days: 3
+
+  release:
+    needs: [windows, macos]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          merge-multiple: true
+          path: dist
+      - name: Проверить состав выпуска и вычислить SHA-256
+        run: |
+          python3 packaging/release.py "$VERSION" dist > notes.md
+          cd dist
+          sha256sum -- * > ../SHA256SUMS
+          mv ../SHA256SUMS .
+          sha256sum --check SHA256SUMS
+      - name: Сохранить результат пробной сборки
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: preview
+          path: |
+            dist/
+            notes.md
+          retention-days: 7
+      - name: Опубликовать выпуск
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flags=()
+          if [[ "$VERSION" == *-* ]]; then flags+=(--prerelease --latest=false); fi
+          gh release create "$VERSION" --verify-tag --title "Doctor $VERSION" \
+            --notes-file notes.md "${flags[@]}" dist/*
