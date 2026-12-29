@@ -6,7 +6,7 @@ trap 'rm -rf "$stage"' EXIT
 mkdir "$stage/app"
 app="$stage/app/doctor"
 lipo -create dist/doctor-darwin-{amd64,arm64} -output "$app"
-lipo -verify_arch x86_64 arm64 "$app"
+lipo "$app" -verify_arch x86_64 arm64
 chmod +x "$app"
 codesign --force --sign - "$app"
 codesign --verify --all-architectures "$app"
