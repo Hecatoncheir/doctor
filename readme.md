@@ -11,6 +11,8 @@
 Для сборки нужны Go 1.26 или новее и Make. Первый запуск сборки скачает зависимости Go. Готовый исполняемый файл содержит среду WASM и штатные проверки.
 
 ```bash
+git clone https://github.com/Hecatoncheir/doctor.git
+cd doctor
 make -j4 build
 ./doctor
 ```
@@ -73,7 +75,10 @@ GOOS=wasip1 GOARCH=wasm go build -o checks/storage/reserve.wasm ./examples/sdk
 
 ```bash
 ./doctor install https://github.com/Hecatoncheir/doctor-checks.git
+./doctor check dev.build-reserve
 ```
+
+В каталоге доступна проверка Linux `dev.build-reserve`. Она сравнивает доступную память и место на системном разделе с примерным бюджетом для сборки проекта.
 
 Поддерживаются публичный HTTPS и локальный `file:///абсолютный/путь`. При отсутствии Git на Arch Linux Doctor предложит установить его. В текущей ревизии основной ветки должны лежать готовые файлы `.wasm`. Исходники автоматически не собираются. Doctor показывает список и устанавливает весь набор после подтверждения. Повторный ID блокирует установку.
 

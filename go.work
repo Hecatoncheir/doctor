@@ -4,5 +4,3 @@ use (
 	.
 	./sdk
 )
-
-replace github.com/Hecatoncheir/doctor/sdk v0.1.0 => ./sdk
