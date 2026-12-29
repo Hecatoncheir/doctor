@@ -28,6 +28,15 @@ const help = `Doctor · диагностика компьютера
   doctor install <программа>     Найти и предложить зависимость
   doctor install <URL>           Установить модули из Git
 
+  doctor track <URL> <ID>        Связать старую установку WASM с источником
+  doctor version                 Версия и вариант программы
+  doctor mcp                     Сервер MCP через stdio
+  doctor updates [цель]          Проверить system, managers, self, modules, flatpak или flatpak-system
+  doctor update [цель] [ID]      Показать план и запросить подтверждение
+  doctor self-update [--check]   Обновить сам Doctor или проверить версию
+  doctor clean [цель] [имена]    cache, yay, orphans, flatpak или flatpak-system
+  --dry-run или --json           Только просмотр для update и clean
+
 DOCTOR_CHECKS задаёт единственный внешний каталог модулей.`
 
 func main() {
@@ -37,6 +46,11 @@ func main() {
 		code = 2
 	}
 	os.Exit(code)
+}
+
+func baseApp() *app.App {
+	system := host.Detect()
+	return &app.App{System: system, Manager: packages.New(system.Distro)}
 }
 
 func openApp(ctx context.Context) (*app.App, error) {
@@ -60,9 +74,17 @@ func openApp(ctx context.Context) (*app.App, error) {
 		engine.Close(ctx)
 		return nil, err
 	}
+	scan(ctx, a)
+	return a, nil
+}
+
+func scan(ctx context.Context, a *app.App) {
+	dir := filepath.Dir(a.Config)
+	a.Entries = nil
+	a.Errors = []string{}
 	a.Scan(ctx, bundled, "", true)
-	if a.Directory == "" {
-		a.Directory = filepath.Join(dir, "doctor", "checks")
+	if os.Getenv("DOCTOR_CHECKS") == "" {
+		a.Directory = filepath.Join(dir, "checks")
 		if exe, err := os.Executable(); err == nil {
 			adjacent := filepath.Join(filepath.Dir(exe), "checks")
 			if adjacent != a.Directory {
@@ -71,7 +93,6 @@ func openApp(ctx context.Context) (*app.App, error) {
 		}
 	}
 	a.Catalog.Directory(ctx, a.Directory)
-	return a, nil
 }
 
 func run(ctx context.Context, args []string) (int, error) {
@@ -87,6 +108,35 @@ func run(ctx context.Context, args []string) (int, error) {
 		} else {
 			args = []string{"tui"}
 		}
+	}
+	switch args[0] {
+	case "track":
+		if len(args) != 3 {
+			return 2, fmt.Errorf("укажите URL и ID")
+		}
+		a, err := openApp(ctx)
+		if err != nil {
+			return 2, err
+		}
+		defer a.Engine.Close(ctx)
+		p, err := trackPlan(ctx, a, args[1], args[2:])
+		if err != nil {
+			return 2, err
+		}
+		return 0, showPlan(ctx, p, asJSON, asJSON)
+	case "mcp":
+		if len(args) != 1 || asJSON {
+			return 2, fmt.Errorf("используйте doctor mcp")
+		}
+		return 0, serveMCP(ctx)
+	case "version", "--version":
+		if asJSON {
+			return 0, json.NewEncoder(os.Stdout).Encode(map[string]string{"version": version, "variant": variant})
+		}
+		fmt.Println(variant, version)
+		return 0, nil
+	case "updates", "update", "self-update", "clean":
+		return 0, maintenanceCLI(ctx, args, asJSON)
 	}
 	if len(args) > 2 || (len(args) == 2 && args[0] != "install" && args[0] != "check") {
 		return 2, fmt.Errorf("проверьте аргументы с помощью doctor --help")
@@ -142,16 +192,21 @@ func run(ctx context.Context, args []string) (int, error) {
 	return r.Code(), nil
 }
 
-func list(a *app.App, asJSON bool) (int, error) {
-	type row struct {
-		catalog.Entry
-		Enabled    bool `json:"enabled"`
-		Applicable bool `json:"applicable"`
-	}
+type row struct {
+	catalog.Entry
+	Enabled    bool `json:"enabled"`
+	Applicable bool `json:"applicable"`
+}
+
+func listRows(a *app.App) []row {
 	rows := []row{}
 	for _, e := range a.Entries {
 		rows = append(rows, row{e, a.Settings.Enabled(e), a.System.Applies(e.Manifest)})
 	}
+	return rows
+}
+func list(a *app.App, asJSON bool) (int, error) {
+	rows := listRows(a)
 	code := 0
 	if len(a.Errors) > 0 {
 		code = 2

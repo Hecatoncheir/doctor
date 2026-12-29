@@ -1,0 +1,137 @@
+package main
+
+import (
+	"context"
+	"crypto/rand"
+	"fmt"
+	"os"
+	"os/exec"
+	"sync"
+	"time"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+type pending struct {
+	mu      sync.Mutex
+	token   string
+	expires time.Time
+	apply   func(context.Context) error
+}
+
+type preview struct {
+	plan
+	Token   string `json:"token,omitempty"`
+	Expires string `json:"expires,omitempty"`
+}
+
+type approval struct {
+	Token   string `json:"token" jsonschema:"Одноразовый идентификатор показанного плана"`
+	Confirm bool   `json:"confirm" jsonschema:"true подтверждает исполнение, false отменяет план"`
+}
+
+func (p *pending) issue(v plan) preview {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.token = ""
+	p.apply = nil
+	if v.Apply == nil {
+		return preview{plan: v}
+	}
+	p.token = rand.Text()
+	p.expires = time.Now().Add(5 * time.Minute)
+	p.apply = v.Apply
+	return preview{v, p.token, p.expires.UTC().Format(time.RFC3339)}
+}
+
+func (p *pending) execute(ctx context.Context, in approval) (string, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.apply == nil || p.token != in.Token || time.Now().After(p.expires) {
+		return "", fmt.Errorf("план устарел или неизвестен. Запросите новый план")
+	}
+	run := p.apply
+	p.apply = nil
+	p.token = ""
+	if !in.Confirm {
+		return "отменено", nil
+	}
+	if err := run(ctx); err != nil {
+		return "", err
+	}
+	return "выполнено", nil
+}
+
+// Системные диалоги никогда не используют транспорт MCP для запроса пароля.
+func terminalCommand(ctx context.Context, interactive bool, program string, args ...string) error {
+	if !interactive {
+		return exec.CommandContext(ctx, program, args...).Run()
+	}
+	if tty, err := os.OpenFile("/dev/tty", os.O_RDWR, 0); err == nil {
+		defer tty.Close()
+		cmd := exec.CommandContext(ctx, program, args...)
+		cmd.Stdin, cmd.Stdout, cmd.Stderr = tty, tty, tty
+		return cmd.Run()
+	}
+	for _, terminal := range []string{"kgx", "gnome-terminal"} {
+		if _, err := exec.LookPath(terminal); err != nil {
+			continue
+		}
+		return exec.CommandContext(ctx, terminal, append([]string{"--wait", "--", program}, args...)...).Run()
+	}
+	return fmt.Errorf("для диалога менеджера пакетов требуется терминал, kgx или gnome-terminal")
+}
+
+type query struct {
+	Target string `json:"target,omitempty" jsonschema:"Категория, ID, all или пустая строка для выбранного набора"`
+}
+
+func newServer() *mcp.Server {
+	srv := mcp.NewServer(&mcp.Implementation{Name: "doctor", Version: version}, nil)
+	state := new(pending)
+	mcp.AddTool(srv, &mcp.Tool{Name: "doctor_list", Description: "Показать версию Doctor, настройки, доступные модули и их зависимости."},
+		func(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, any, error) {
+			a, err := openApp(ctx)
+			if err != nil {
+				return nil, nil, err
+			}
+			defer a.Engine.Close(ctx)
+			return nil, map[string]any{"version": version, "variant": variant, "settings": a.Settings, "modules": listRows(a), "errors": a.Errors}, nil
+		})
+	mcp.AddTool(srv, &mcp.Tool{Name: "doctor_check", Description: "Запустить диагностику и получить рекомендации по установке программ."},
+		func(ctx context.Context, _ *mcp.CallToolRequest, q query) (*mcp.CallToolResult, any, error) {
+			a, err := openApp(ctx)
+			if err != nil {
+				return nil, nil, err
+			}
+			defer a.Engine.Close(ctx)
+			return nil, a.Run(ctx, q.Target), nil
+		})
+	mcp.AddTool(srv, &mcp.Tool{Name: "doctor_plan", Description: "Проверить обновления или подготовить установку, настройку, обновление либо очистку. Показать план перед doctor_apply. Следующий план заменяет предыдущий."},
+		func(ctx context.Context, _ *mcp.CallToolRequest, r request) (*mcp.CallToolResult, any, error) {
+			a, err := openApp(ctx)
+			if err != nil {
+				return nil, nil, err
+			}
+			defer a.Engine.Close(ctx)
+			a.Manager.Run = terminalCommand
+			v, err := prepare(ctx, a, r)
+			if err != nil {
+				return nil, nil, err
+			}
+			return nil, state.issue(v), nil
+		})
+	mcp.AddTool(srv, &mcp.Tool{Name: "doctor_apply", Description: "Подтвердить или отменить показанный план по одноразовому токену. Для паролей и системных подтверждений используется отдельный терминал."},
+		func(ctx context.Context, _ *mcp.CallToolRequest, in approval) (*mcp.CallToolResult, any, error) {
+			status, err := state.execute(ctx, in)
+			if err != nil {
+				return nil, nil, err
+			}
+			return nil, map[string]string{"status": status}, nil
+		})
+	return srv
+}
+
+func serveMCP(ctx context.Context) error {
+	return newServer().Run(ctx, &mcp.StdioTransport{})
+}

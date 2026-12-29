@@ -1,0 +1,111 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"slices"
+	"strings"
+
+	"github.com/Hecatoncheir/doctor/internal/app"
+	"github.com/Hecatoncheir/doctor/internal/ui"
+)
+
+func showPlan(ctx context.Context, p plan, preview, asJSON bool) error {
+	if asJSON {
+		return json.NewEncoder(os.Stdout).Encode(p)
+	}
+	fmt.Println(ui.Clean(p.Title))
+	for _, line := range p.Details {
+		fmt.Println("  " + ui.Clean(line))
+	}
+	if len(p.Command) > 0 {
+		fmt.Println("  " + ui.Clean(strings.Join(p.Command, " ")))
+	}
+	if preview || p.Apply == nil {
+		return nil
+	}
+	if !confirm("Выполнить показанное действие?") {
+		return fmt.Errorf("действие отменено")
+	}
+	if err := p.Apply(ctx); err != nil {
+		return err
+	}
+	fmt.Println("Готово")
+	return nil
+}
+
+func maintenanceCLI(ctx context.Context, args []string, asJSON bool) error {
+	preview := asJSON || args[0] == "updates" || slices.Contains(args, "--check") || slices.Contains(args, "--dry-run")
+	args = slices.DeleteFunc(args, func(s string) bool { return s == "--check" || s == "--dry-run" })
+	if args[0] == "self-update" {
+		if len(args) != 1 {
+			return fmt.Errorf("используйте doctor self-update [--check]")
+		}
+		args = []string{"update", "self"}
+	}
+	if args[0] == "updates" {
+		args[0] = "update"
+	}
+	if len(args) == 1 {
+		if args[0] == "clean" {
+			args = append(args, "cache")
+			preview = true
+		} else {
+			args = append(args, "system")
+		}
+	}
+	r := request{args[0], args[1], args[2:]}
+	// Системным операциям не требуется загружать сторонние WASM.
+	a := baseApp()
+	if r.Action == "update" && r.Target == "modules" {
+		var err error
+		a, err = openApp(ctx)
+		if err != nil {
+			return err
+		}
+		defer a.Engine.Close(ctx)
+	}
+	p, err := prepare(ctx, a, r)
+	if err != nil {
+		return err
+	}
+	return showPlan(ctx, p, preview, asJSON)
+}
+
+func maintenanceUI(ctx context.Context, a *app.App) error {
+	labels := []string{"Doctor", "Модули WASM", "Пакеты Arch и AUR", "Менеджеры пакетов", "Flatpak пользователя", "Flatpak системы", "Старые архивы pacman", "Старые архивы yay", "Неиспользуемые зависимости", "Неиспользуемые среды Flatpak пользователя", "Неиспользуемые среды Flatpak системы"}
+	targets := []string{"self", "modules", "system", "managers", "flatpak", "flatpak-system", "cache", "yay", "orphans", "flatpak", "flatpak-system"}
+	choice, err := ui.Choose("Обновление и очистка", []string{"Сначала Doctor покажет план. Для изменения потребуется подтверждение."}, options(labels...), false)
+	if err != nil || len(choice) == 0 {
+		return err
+	}
+	i := choice[0]
+	r := request{Action: "update", Target: targets[i]}
+	if i >= 6 {
+		r.Action = "clean"
+	}
+	p, err := prepare(ctx, a, r)
+	if err != nil {
+		return err
+	}
+	if r.Target == "orphans" && len(p.Details) > 0 {
+		ids, err := ui.Choose("Выберите зависимости для удаления", nil, options(p.Details...), true)
+		if err != nil || len(ids) == 0 {
+			return err
+		}
+		for _, id := range ids {
+			r.Names = append(r.Names, p.Details[id])
+		}
+		p, err = prepare(ctx, a, r)
+		if err != nil {
+			return err
+		}
+	}
+	if err = showPlan(ctx, p, false, false); err != nil {
+		return err
+	}
+	ask("Enter — вернуться к диагностике")
+	return nil
+}

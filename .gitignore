@@ -3,3 +3,4 @@
 /builtin/*.wasm
 /checks/**/*.wasm
 /checks/*.wasm
+/dist/

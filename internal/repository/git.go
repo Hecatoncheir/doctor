@@ -3,6 +3,7 @@ package repository
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/url"
 	"os"
@@ -18,6 +19,7 @@ import (
 
 type File struct {
 	ID, Name, Version string
+	URL, Revision     string
 	Data              []byte
 	Module            *wasm.Module
 }
@@ -57,6 +59,10 @@ func Fetch(ctx context.Context, raw string, c *catalog.Catalog) ([]File, error) 
 	if _, err = run("clone", "--bare", "--depth=1", "--no-local", "--no-tags", "--template=", "--", raw, "repo"); err != nil {
 		return nil, fmt.Errorf("не удалось клонировать репозиторий: %w", err)
 	}
+	revision, err := run("-C", "repo", "rev-parse", "HEAD")
+	if err != nil {
+		return nil, err
+	}
 	list, err := run("-C", "repo", "ls-tree", "-rlz", "HEAD")
 	if err != nil {
 		return nil, err
@@ -90,7 +96,7 @@ func Fetch(ctx context.Context, raw string, c *catalog.Catalog) ([]File, error) 
 			return nil, fmt.Errorf("повторный модуль %s", m.ID)
 		}
 		seen[m.ID] = true
-		files = append(files, File{m.ID, m.Name, m.Version, blob, m})
+		files = append(files, File{ID: m.ID, Name: m.Name, Version: m.Version, Data: blob, Module: m, URL: raw, Revision: strings.TrimSpace(string(revision))})
 	}
 	if len(files) == 0 {
 		return nil, fmt.Errorf("в HEAD нет готовых файлов .wasm")
@@ -120,20 +126,19 @@ func Save(dir string, files []File) (err error) {
 		if err = root.MkdirAll(category, 0700); err != nil {
 			return err
 		}
-		path := filepath.Join(category, file.ID+".wasm")
-		out, openErr := root.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
-		if openErr != nil {
-			return openErr
-		}
-		created = append(created, path)
-		_, err = out.Write(file.Data)
-		closeErr := out.Close()
+		path := relative(file.ID)
+		meta, err := json.Marshal(file.source())
 		if err != nil {
 			return err
 		}
-		if closeErr != nil {
-			return closeErr
+		if err = writeNew(root, path+".doctor.json", meta); err != nil {
+			return err
 		}
+		created = append(created, path+".doctor.json")
+		if err = writeNew(root, path, file.Data); err != nil {
+			return err
+		}
+		created = append(created, path)
 	}
 	return nil
 }

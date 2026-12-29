@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"github.com/Hecatoncheir/doctor/internal/app"
-	"github.com/Hecatoncheir/doctor/internal/catalog"
 	"github.com/Hecatoncheir/doctor/internal/repository"
 	"github.com/Hecatoncheir/doctor/internal/ui"
 	p "github.com/Hecatoncheir/doctor/sdk/protocol"
@@ -35,17 +34,15 @@ func install(ctx context.Context, a *app.App, arg string) error {
 	if strings.Contains(arg, "://") {
 		return installGit(ctx, a, arg)
 	}
-	for _, t := range a.Run(ctx, "all").Recommendations {
-		if arg != t.Binary && arg != t.Packages[a.System.Distro] {
-			continue
-		}
-		if err := installTool(ctx, a, t); err != nil {
-			return err
-		}
-		printReport(a.Run(ctx, "all"))
-		return nil
+	p, err := dependencyPlan(ctx, a, arg)
+	if err != nil {
+		return err
 	}
-	return fmt.Errorf("программа %q не указана среди недостающих зависимостей", arg)
+	if err = showPlan(ctx, p, false, false); err != nil {
+		return err
+	}
+	printReport(a.Run(ctx, "all"))
+	return nil
 }
 
 func recommend(ctx context.Context, a *app.App, r app.Report) error {
@@ -69,19 +66,11 @@ func recommend(ctx context.Context, a *app.App, r app.Report) error {
 }
 
 func installTool(ctx context.Context, a *app.App, t p.Tool) error {
-	candidate, err := a.Manager.Find(ctx, t)
+	p, err := toolPlan(ctx, a, t)
 	if err != nil {
 		return err
 	}
-	source := "официальный репозиторий · pacman"
-	if candidate.Manager == "yay" {
-		source = "AUR · yay · проверьте сборочный сценарий перед установкой"
-	}
-	fmt.Printf("%s → %s (%s)\n", t.Binary, candidate.Package, source)
-	if !confirm("Установить пакет " + candidate.Package + "?") {
-		return fmt.Errorf("установка отменена")
-	}
-	return a.Manager.Install(ctx, candidate)
+	return showPlan(ctx, p, false, false)
 }
 
 func installGit(ctx context.Context, a *app.App, url string) error {
@@ -94,23 +83,9 @@ func installGit(ctx context.Context, a *app.App, url string) error {
 			return err
 		}
 	}
-	files, err := repository.Fetch(ctx, url, a.Catalog)
+	p, err := gitPlan(ctx, a, url)
 	if err != nil {
 		return err
 	}
-	for _, f := range files {
-		fmt.Printf("  %s · %s · %s\n", f.ID, f.Version, f.Name)
-	}
-	fmt.Println("Каталог", a.Directory)
-	if !confirm("Доверяете источнику и хотите установить эти модули?") {
-		return fmt.Errorf("установка отменена")
-	}
-	if err := repository.Save(a.Directory, files); err != nil {
-		return err
-	}
-	for _, f := range files {
-		a.Entries = append(a.Entries, catalog.Entry{Module: f.Module, Source: url})
-	}
-	fmt.Printf("Установлено модулей — %d\n", len(files))
-	return nil
+	return showPlan(ctx, p, false, false)
 }

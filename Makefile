@@ -1,11 +1,13 @@
+VERSION ?= dev
+LDFLAGS = -X main.version=$(VERSION)
 MODULES := $(patsubst modules/%,builtin/%.wasm,$(wildcard modules/*))
 SDK_SOURCES := sdk/go.mod $(wildcard sdk/*.go sdk/protocol/*.go)
 
 .PHONY: build minimal modules test test-sdk vet clean
 build: modules
-	go build -trimpath -o doctor .
+	go build -trimpath -ldflags="$(LDFLAGS)" -o doctor .
 minimal:
-	go build -trimpath -tags minimal -o doctor-minimal .
+	go build -trimpath -ldflags="$(LDFLAGS)" -tags minimal -o doctor-minimal .
 modules: $(MODULES)
 builtin/%.wasm: modules/%/*.go $(SDK_SOURCES) go.mod
 	@mkdir -p builtin
@@ -19,3 +21,18 @@ vet: modules
 	cd sdk && GOWORK=off go vet ./...
 clean:
 	rm -f doctor doctor-minimal builtin/*.wasm
+
+.PHONY: assets
+SUFFIX = $(if $(filter windows,$(shell go env GOOS)),.exe,)
+assets: build minimal
+	@mkdir -p dist
+	cp doctor dist/doctor-$(shell go env GOOS)-$(shell go env GOARCH)$(SUFFIX)
+	cp doctor-minimal dist/doctor-minimal-$(shell go env GOOS)-$(shell go env GOARCH)$(SUFFIX)
+
+.PHONY: test-c
+WASM_LD ?= wasm-ld
+test-c: minimal
+	@mkdir -p dist/compat
+	clang --target=wasm32-wasip1 -O2 -nostdlib -c examples/c/check.c -o dist/compat/check.o
+	$(WASM_LD) --no-entry --export=_start dist/compat/check.o -o dist/compat/check.wasm
+	DOCTOR_CHECKS="$(CURDIR)/dist/compat" ./doctor-minimal check example.c --json

@@ -75,7 +75,7 @@ func dashboard(ctx context.Context, a *app.App) error {
 		for _, t := range r.Recommendations {
 			lines = append(lines, "+ "+t.Binary+" · "+t.Description)
 		}
-		selected, err := ui.Choose(strings.ToUpper(a.System.OS)+" / "+a.System.Arch+"   "+a.System.Distro, lines, options("Повторить диагностику", "Рекомендации и установка", "Настройки проверок", "Добавить модули из Git", "Выйти"), false)
+		selected, err := ui.Choose(strings.ToUpper(a.System.OS)+" / "+a.System.Arch+"   "+a.System.Distro, lines, options("Повторить диагностику", "Рекомендации и установка", "Настройки проверок", "Добавить модули из Git", "Обновление и очистка", "Выйти"), false)
 		if err != nil || selected == nil {
 			return err
 		}
@@ -90,6 +90,11 @@ func dashboard(ctx context.Context, a *app.App) error {
 				err = installGit(ctx, a, raw)
 			}
 		case 4:
+			err = maintenanceUI(ctx, a)
+			if err == nil {
+				scan(ctx, a)
+			}
+		case 5:
 			return nil
 		}
 		if err != nil {

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"os"
 	"os/exec"
@@ -98,6 +99,15 @@ func TestGit(t *testing.T) {
 	if err := repository.Save(a.Directory, files); err == nil {
 		t.Fatal("разрешена перезапись")
 	}
+	if err := os.Remove(filepath.Join(a.Directory, "example", "example.hello.wasm.doctor.json")); err != nil {
+		t.Fatal(err)
+	}
+	if err := repository.Track(a.Directory, files[0], true); err != nil {
+		t.Fatal(err)
+	}
+	if err := repository.Track(a.Directory, files[0], true); err == nil {
+		t.Fatal("перезапись источника")
+	}
 	a.Catalog.Directory(t.Context(), a.Directory)
 	if r := a.Run(t.Context(), ""); len(r.Results) != 1 || r.Results[0].ID != "example.hello" || r.Code() != 0 {
 		t.Fatal(r)
@@ -105,6 +115,46 @@ func TestGit(t *testing.T) {
 	if _, err := repository.Fetch(t.Context(), "file://"+repo, a.Catalog); err == nil {
 		t.Fatal("пропущен конфликт ID")
 	}
+	// Заменяем строку в секции данных, не меняя длину WASM.
+	path := filepath.Join(repo, "hello.wasm")
+	blob, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	next := bytes.Replace(blob, []byte(`"version":"1.0.0"`), []byte(`"version":"1.1.0"`), 1)
+	if bytes.Equal(blob, next) {
+		t.Fatal("версия не найдена")
+	}
+	if err = os.WriteFile(path, next, 0600); err != nil {
+		t.Fatal(err)
+	}
+	git("-c", "user.name=Doctor", "-c", "user.email=test@example.invalid", "commit", "-am", "update")
+	updates, _, err := repository.Updates(t.Context(), a.Directory, a.Catalog, "")
+	if err != nil || len(updates) != 1 || updates[0].Next.Version != "1.1.0" {
+		t.Fatal(len(updates), err)
+	}
+	local := filepath.Join(a.Directory, "example", "example.hello.wasm")
+	if err = os.WriteFile(local, []byte("local"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if updates[0].Apply(a.Directory) == nil {
+		t.Fatal("затёрты изменения")
+	}
+	if err = os.WriteFile(local, blob, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err = updates[0].Apply(a.Directory); err != nil {
+		t.Fatal(err)
+	}
+	for f, want := range map[string][]byte{local: next, local + ".bak": blob} {
+		if data, err := os.ReadFile(f); err != nil || !bytes.Equal(data, want) {
+			t.Fatal(f, err)
+		}
+	}
+	if updates[0].Apply(a.Directory) == nil {
+		t.Fatal("план применён повторно")
+	}
+
 }
 
 func TestRecommendation(t *testing.T) {
