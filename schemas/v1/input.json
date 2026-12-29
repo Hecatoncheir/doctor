@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["os", "arch", "distro", "facts"],
+  "properties": {
+    "os": {"type": "string", "minLength": 1},
+    "arch": {"type": "string", "minLength": 1},
+    "distro": {"type": "string"},
+    "facts": {
+      "type": "object",
+      "properties": {
+        "storage.space": {"$ref": "#/$defs/capacity"},
+        "system.memory": {"$ref": "#/$defs/capacity"},
+        "system.failed": {"type": "array", "items": {"type":"string"}},
+        "hardware.temperatures": {"type": ["array", "null"], "items": {"type":"number"}},
+        "storage.nvme": {"type": "object"},
+        "packages.arch": {
+          "type": "object", "required": ["code","yay"],
+          "properties": {"code":{"type":"integer"},"yay":{"type":"string"}}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "capacity": {
+      "type": "object", "required": ["total","available"],
+      "properties": {
+        "total": {"type":"integer","minimum":0},
+        "available": {"type":"integer","minimum":0}
+      }
+    }
+  }
+}

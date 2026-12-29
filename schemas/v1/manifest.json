@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["api", "id", "name", "version"],
+  "properties": {
+    "api": {"const": 1},
+    "id": {"type": "string", "pattern": "^[a-z][a-z0-9_-]*(\\.[a-z][a-z0-9_-]*)+$", "maxLength": 96},
+    "name": {"type": "string", "minLength": 1, "maxLength": 160},
+    "version": {"type": "string", "minLength": 1, "maxLength": 32},
+    "platforms": {"type": "array", "items": {"type": "string"}},
+    "recommended": {"type": "boolean"},
+    "requires": {"type": "array", "maxItems": 16, "items": {"type":"string"}},
+    "tools": {
+      "type": "array", "maxItems": 16,
+      "items": {
+        "type": "object", "required": ["binary", "description"],
+        "properties": {
+          "binary": {"$ref": "#/$defs/tool"},
+          "description": {"type":"string", "minLength":1, "maxLength":240},
+          "packages": {"type":"object", "additionalProperties":{"$ref":"#/$defs/tool"}}
+        }
+      }
+    }
+  },
+  "$defs": {"tool": {"type": "string", "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._+@-]{0,95}$"}}
+}
