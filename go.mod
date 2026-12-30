@@ -22,7 +22,7 @@ require (
 )
 
 require (
-	github.com/Hecatoncheir/doctor/sdk v0.1.1-0.20261230001233-aa2bdfed92c3
+	github.com/Hecatoncheir/doctor/sdk v0.2.0
 	github.com/bits-and-blooms/bitset v1.24.6 // indirect
 	github.com/charmbracelet/colorprofile v0.4.3 // indirect
 	github.com/charmbracelet/ultraviolet v0.0.0-20261229025949-248a43a2084f // indirect
@@ -38,6 +38,3 @@ require (
 	github.com/xo/terminfo v1.0.0 // indirect
 	golang.org/x/sync v0.22.0 // indirect
 )
-
-// До публикации SDK с поддержкой переводов используем локальный модуль и при GOWORK=off.
-replace github.com/Hecatoncheir/doctor/sdk v0.1.1-0.20261230001233-aa2bdfed92c3 => ./sdk
