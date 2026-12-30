@@ -22,7 +22,7 @@ type plan = maintenance.Plan
 
 type request struct {
 	Action string   `json:"action" jsonschema:"update, clean, install, track или settings"`
-	Target string   `json:"target" jsonschema:"update: self, modules, system, managers, flatpak, flatpak-system. clean: cache, yay, orphans, flatpak, flatpak-system. install: имя зависимости или URL Git. track: URL Git и один ID в names. settings: recommended, all, custom"`
+	Target string   `json:"target" jsonschema:"update: self, modules, system, managers, flatpak, flatpak-system. clean: summary (только оценка), cache, yay, orphans, flatpak, flatpak-system. install: имя зависимости или URL Git. track: URL Git и один ID в names. settings: recommended, all, custom"`
 	Names  []string `json:"names,omitempty" jsonschema:"Имена для clean orphans, ID проверок для settings custom или один ID для update modules"`
 }
 

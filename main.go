@@ -34,7 +34,7 @@ const help = `Doctor · диагностика компьютера
   doctor updates [цель]          Проверить system, managers, self, modules, flatpak или flatpak-system
   doctor update [цель] [ID]      Показать план и запросить подтверждение
   doctor self-update [--check]   Обновить сам Doctor или проверить версию
-  doctor clean [цель] [имена]    cache, yay, orphans, flatpak или flatpak-system
+  doctor clean [цель] [имена]    summary (по умолчанию), cache, yay, orphans, flatpak или flatpak-system
   --dry-run или --json           Только просмотр для update и clean
 
 DOCTOR_CHECKS задаёт единственный внешний каталог модулей.`
@@ -235,6 +235,9 @@ func list(a *app.App, asJSON bool) (int, error) {
 func printReport(r app.Report) {
 	for _, it := range r.Results {
 		fmt.Printf("%-9s %-22s %s\n", it.Status, it.ID, ui.Clean(it.Message))
+		for _, line := range it.Details {
+			fmt.Println("  ", ui.Clean(line))
+		}
 	}
 	if len(r.Recommendations) > 0 {
 		fmt.Println("\nРекомендовано к установке")

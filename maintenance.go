@@ -17,7 +17,7 @@ func showPlan(ctx context.Context, p plan, preview, asJSON bool) error {
 		return json.NewEncoder(os.Stdout).Encode(p)
 	}
 	fmt.Println(ui.Clean(p.Title))
-	for _, line := range p.Details {
+	for _, line := range p.DisplayDetails() {
 		fmt.Println("  " + ui.Clean(line))
 	}
 	if len(p.Command) > 0 {
@@ -50,7 +50,7 @@ func maintenanceCLI(ctx context.Context, args []string, asJSON bool) error {
 	}
 	if len(args) == 1 {
 		if args[0] == "clean" {
-			args = append(args, "cache")
+			args = append(args, "summary")
 			preview = true
 		} else {
 			args = append(args, "system")
@@ -77,7 +77,17 @@ func maintenanceCLI(ctx context.Context, args []string, asJSON bool) error {
 func maintenanceUI(ctx context.Context, a *app.App) error {
 	labels := []string{"Doctor", "Модули WASM", "Пакеты Arch и AUR", "Менеджеры пакетов", "Flatpak пользователя", "Flatpak системы", "Старые архивы pacman", "Старые архивы yay", "Неиспользуемые зависимости", "Неиспользуемые среды Flatpak пользователя", "Неиспользуемые среды Flatpak системы"}
 	targets := []string{"self", "modules", "system", "managers", "flatpak", "flatpak-system", "cache", "yay", "orphans", "flatpak", "flatpak-system"}
-	choice, err := ui.Choose("Обновление и очистка", []string{"Сначала Doctor покажет план. Для изменения потребуется подтверждение."}, options(labels...), false)
+	lines := []string{"Сначала Doctor покажет план. Для изменения потребуется подтверждение."}
+	if a.Manager.Distro == "arch" && a.Manager.Available("paccache") {
+		summary, err := prepare(ctx, a, request{Action: "clean", Target: "summary"})
+		if err != nil {
+			lines = append(lines, "Оценка кешей недоступна · "+ui.Clean(err.Error()))
+		} else {
+			lines = append(lines, summary.Title)
+			lines = append(lines, summary.Details...)
+		}
+	}
+	choice, err := ui.Choose("Обновление и очистка", lines, options(labels...), false)
 	if err != nil || len(choice) == 0 {
 		return err
 	}
@@ -91,7 +101,7 @@ func maintenanceUI(ctx context.Context, a *app.App) error {
 		return err
 	}
 	if r.Target == "orphans" && len(p.Details) > 0 {
-		ids, err := ui.Choose("Выберите зависимости для удаления", nil, options(p.Details...), true)
+		ids, err := ui.Choose("Выберите зависимости для удаления", nil, options(p.DisplayDetails()...), true)
 		if err != nil || len(ids) == 0 {
 			return err
 		}

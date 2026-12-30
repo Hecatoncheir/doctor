@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -17,10 +16,12 @@ import (
 )
 
 type Plan struct {
-	Title   string                      `json:"title"`
-	Details []string                    `json:"details,omitempty"`
-	Command []string                    `json:"command,omitempty"`
-	Apply   func(context.Context) error `json:"-"`
+	Cleanup  *Cleanup                    `json:"cleanup,omitempty"`
+	Warnings map[string]string           `json:"warnings,omitempty"`
+	Title    string                      `json:"title"`
+	Details  []string                    `json:"details,omitempty"`
+	Command  []string                    `json:"command,omitempty"`
+	Apply    func(context.Context) error `json:"-"`
 }
 
 type System struct {
@@ -158,7 +159,7 @@ func (s System) Clean(ctx context.Context, scope string, names []string) (Plan, 
 	switch scope {
 	case "orphans":
 		return s.orphans(ctx, names)
-	case "cache", "yay":
+	case "cache", "yay", "summary":
 		return s.cache(ctx, scope)
 	}
 	return Plan{}, fmt.Errorf("неизвестный режим очистки %q", scope)
@@ -180,7 +181,7 @@ func (s System) orphans(ctx context.Context, names []string) (Plan, error) {
 		return Plan{}, err
 	}
 	if len(names) == 0 {
-		return s.action("Неиспользуемые зависимости · удаление только по имени через doctor clean orphans <имя>", candidates), nil
+		return Plan{Title: "Кандидаты pacman -Qdtq · удаление только по имени через doctor clean orphans <имя>", Details: candidates, Warnings: s.orphanWarnings(candidates)}, nil
 	}
 	for _, name := range names {
 		if !packageName.MatchString(name) || !slices.Contains(candidates, name) {
@@ -189,6 +190,7 @@ func (s System) orphans(ctx context.Context, names []string) (Plan, error) {
 	}
 	cmd := append([]string{"sudo", "pacman", "-R", "--"}, names...)
 	p := s.action("Удаление только выбранных зависимостей", names, cmd...)
+	p.Warnings = s.orphanWarnings(names)
 	run := p.Apply
 	p.Apply = func(ctx context.Context) error {
 		now, err := s.candidates(ctx)
@@ -207,27 +209,19 @@ func (s System) cache(ctx context.Context, scope string) (Plan, error) {
 	if !s.Available("paccache") {
 		return Plan{}, fmt.Errorf("нужен pacman-contrib (doctor install paccache)")
 	}
-	args := []string{"-k", "1", "--nocolor"}
+	if scope == "summary" {
+		return s.summary(ctx)
+	}
+	args, err := cacheArgs(scope)
+	if err != nil {
+		return Plan{}, err
+	}
+	if len(args) == 0 {
+		return Plan{Title: "Нет каталогов сборки yay"}, nil
+	}
 	cmd := []string{"sudo", "paccache", "-r"}
 	if scope == "yay" {
-		base, err := os.UserCacheDir()
-		if err != nil {
-			return Plan{}, err
-		}
-		dir := filepath.Join(base, "yay")
-		entries, err := os.ReadDir(dir)
-		if err != nil {
-			return Plan{}, err
-		}
-		for _, entry := range entries {
-			if entry.IsDir() {
-				args = append(args, "-c", filepath.Join(dir, entry.Name()))
-			}
-		}
-		if len(args) == 3 {
-			return Plan{Title: "Нет каталогов сборки yay"}, nil
-		}
-		cmd = []string{"paccache", "-r"}
+		cmd = cmd[1:]
 	}
 	preview := func(ctx context.Context) (string, error) {
 		return s.Read(ctx, "paccache", append([]string{"-d", "-v"}, args...)...)
