@@ -49,3 +49,9 @@ func TestOutputLimit(t *testing.T) {
 		t.Fatal("превышен лимит")
 	}
 }
+
+func TestDetails(t *testing.T) {
+	if !validDetails(nil) || !validDetails([]string{"Датчик 1"}) || validDetails([]string{"ok", "\x1b[2J"}) || validDetails([]string{"перенос\nстроки"}) {
+		t.Fatal("проверка деталей WASM")
+	}
+}

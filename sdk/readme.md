@@ -53,6 +53,10 @@ GOOS=wasip1 GOARCH=wasm go build -trimpath -o checks/storage/reserve.wasm ./exam
 ./doctor check storage.reserve --json
 ```
 
+### Дополнения в ветке main
+
+После SDK v0.1.0 в `Result` добавлено необязательное поле `Details []string`. Каждая строка должна содержать печатный текст. Для фактов `hardware.sensors` и `storage.nvme.smart` используйте `sdk.Fact[[]sdk.Temperature]` и `sdk.Fact[[]sdk.NVMeHealth]`. Для этих возможностей нужна ревизия SDK из корневого `go.mod` и хост с поддержкой новых фактов. Существующие модули с числовым массивом `hardware.temperatures` продолжают работать.
+
 ## Разработка SDK
 
 В репозитории Doctor файл `go.work` объединяет корневой модуль и `./sdk`. Чтобы проверить SDK в изоляции, из корня выполните `make test-sdk`. Для внешней проверки можно временно подставить локальный SDK в её собственном `go.mod`.

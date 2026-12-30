@@ -1,7 +1,6 @@
 package host
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -41,12 +40,12 @@ func (s System) Applies(m p.Manifest) bool {
 	if len(m.Platforms) > 0 && !slices.Contains(m.Platforms, s.OS) && !(s.Distro != "" && slices.Contains(m.Platforms, s.Distro)) {
 		return false
 	}
-	return !slices.Contains(m.Requires, "storage.nvme") || s.NVMe
+	return s.NVMe || (!slices.Contains(m.Requires, "storage.nvme") && !slices.Contains(m.Requires, "storage.nvme.smart"))
 }
 
 func Known(name string) bool {
 	switch name {
-	case "storage.space", "system.memory", "system.failed", "storage.nvme", "packages.arch", "hardware.temperatures":
+	case "storage.space", "system.memory", "system.failed", "storage.nvme", "packages.arch", "hardware.temperatures", "hardware.sensors", "storage.nvme.smart":
 		return true
 	}
 	return false
@@ -83,8 +82,10 @@ func (s System) read(ctx context.Context, name string) (any, error) {
 		return memory()
 	case "system.failed":
 		return services(ctx)
-	case "hardware.temperatures":
-		return temperatures(ctx)
+	case "hardware.temperatures", "hardware.sensors":
+		return temperatures(ctx, name)
+	case "storage.nvme.smart":
+		return nvmeHealth(ctx)
 	case "storage.nvme":
 		data, err := run(ctx, "nvme", "list", "-o", "json")
 		return json.RawMessage(data), err
@@ -159,33 +160,4 @@ func packages(ctx context.Context) (any, error) {
 		a.Yay = strings.TrimSpace(string(out))
 	}
 	return a, nil
-}
-
-func temperatures(ctx context.Context) (any, error) {
-	data, err := run(ctx, "sensors", "-j")
-	if err != nil {
-		return nil, err
-	}
-	var chips map[string]map[string]json.RawMessage
-	if err := json.Unmarshal(data, &chips); err != nil {
-		return nil, err
-	}
-	var values []float64
-	for _, chip := range chips {
-		for _, sensor := range chip {
-			if !bytes.HasPrefix(sensor, []byte("{")) {
-				continue
-			}
-			var fields map[string]float64
-			if json.Unmarshal(sensor, &fields) != nil {
-				continue
-			}
-			for key, v := range fields {
-				if strings.HasPrefix(key, "temp") && strings.HasSuffix(key, "_input") {
-					values = append(values, v)
-				}
-			}
-		}
-	}
-	return values, nil
 }

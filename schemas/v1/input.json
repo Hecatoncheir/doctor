@@ -13,6 +13,8 @@
         "system.memory": {"$ref": "#/$defs/capacity"},
         "system.failed": {"type": "array", "items": {"type":"string"}},
         "hardware.temperatures": {"type": ["array", "null"], "items": {"type":"number"}},
+        "hardware.sensors": {"type":"array","items":{"$ref":"#/$defs/temperature"}},
+        "storage.nvme.smart": {"type":"array","items":{"$ref":"#/$defs/controller"}},
         "storage.nvme": {"type": "object"},
         "packages.arch": {
           "type": "object", "required": ["code","yay"],
@@ -22,6 +24,31 @@
     }
   },
   "$defs": {
+    "temperature": {
+      "type":"object", "required":["chip","label","celsius"],
+      "properties":{
+        "chip":{"type":"string"}, "device":{"type":"string"},
+        "label":{"type":"string"}, "celsius":{"type":"number"}
+      }
+    },
+    "controller": {
+      "type":"object", "required":["controller"],
+      "properties":{
+        "controller":{"type":"string"}, "model":{"type":"string"},
+        "error":{"type":"string"},
+        "smart":{
+          "type":"object",
+          "properties":{
+            "critical_warning":{"$ref":"#/$defs/byte"},
+            "percent_used":{"$ref":"#/$defs/byte"},
+            "avail_spare":{"$ref":"#/$defs/byte"},
+            "spare_thresh":{"$ref":"#/$defs/byte"},
+            "media_errors":{"type":["integer","null"],"minimum":0}
+          }
+        }
+      }
+    },
+    "byte":{"type":["integer","null"],"minimum":0,"maximum":255},
     "capacity": {
       "type": "object", "required": ["total","available"],
       "properties": {

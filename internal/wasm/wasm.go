@@ -142,9 +142,18 @@ func (e *Engine) Check(ctx context.Context, m *Module, input p.Input) p.Result {
 	}
 	switch r.Status {
 	case "PASS", "INFO", "WARN", "FAIL", "CRITICAL", "UNKNOWN", "SKIP":
-		if plain(r.Message, 2048) {
+		if plain(r.Message, 2048) && validDetails(r.Details) {
 			return r
 		}
 	}
 	return p.Result{Status: "ERROR", Message: "Неверный статус или текст результата"}
+}
+
+func validDetails(lines []string) bool {
+	for _, line := range lines {
+		if !plain(line, 2048) {
+			return false
+		}
+	}
+	return true
 }

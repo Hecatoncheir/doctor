@@ -58,6 +58,7 @@ func dashboard(ctx context.Context, a *app.App) error {
 	for {
 		r := a.Run(ctx, "")
 		lines := []string{}
+		var details []string
 		if note != "" {
 			lines = append(lines, ui.Clean(note))
 			note = ""
@@ -65,6 +66,12 @@ func dashboard(ctx context.Context, a *app.App) error {
 		for _, it := range r.Results {
 			color := map[string]int{"PASS": 32, "INFO": 36, "WARN": 33, "CRITICAL": 31, "FAIL": 31, "ERROR": 31}[it.Status]
 			lines = append(lines, fmt.Sprintf("\033[%dm%-9s\033[0m %-22s %s", color, it.Status, it.Name, ui.Clean(it.Message)))
+			if len(it.Details) > 0 {
+				details = append(details, "", it.Name)
+				for _, line := range it.Details {
+					details = append(details, "  "+ui.Clean(line))
+				}
+			}
 		}
 		for _, err := range r.Errors {
 			lines = append(lines, "! "+ui.Clean(err))
@@ -75,6 +82,7 @@ func dashboard(ctx context.Context, a *app.App) error {
 		for _, t := range r.Recommendations {
 			lines = append(lines, "+ "+t.Binary+" · "+t.Description)
 		}
+		lines = append(lines, details...)
 		selected, err := ui.Choose(strings.ToUpper(a.System.OS)+" / "+a.System.Arch+"   "+a.System.Distro, lines, options("Повторить диагностику", "Рекомендации и установка", "Настройки проверок", "Добавить модули из Git", "Обновление и очистка", "Выйти"), false)
 		if err != nil || selected == nil {
 			return err

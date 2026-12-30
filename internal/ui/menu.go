@@ -33,7 +33,7 @@ type Option struct {
 type menu struct {
 	title                         string
 	options                       []Option
-	lines                         []string
+	lines, original               []string
 	cursor, width, height, offset int
 	multi, accepted               bool
 }
@@ -42,7 +42,7 @@ func Choose(title string, lines []string, options []Option, multi bool) ([]int, 
 	if !Interactive() {
 		return nil, fmt.Errorf("нужен терминал. Для скриптов используйте doctor check --json")
 	}
-	m := menu{title: title, options: options, lines: lines, multi: multi, width: 80, height: 24}
+	m := menu{title: title, options: options, lines: lines, original: lines, multi: multi, width: 80, height: 24}
 	final, err := tea.NewProgram(m).Run()
 	if err != nil {
 		return nil, err
@@ -69,7 +69,13 @@ func (m menu) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch key := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width = key.Width
+		m.lines = nil
+		for _, line := range m.original {
+			wrapped := ansi.Wrap(line, max(10, m.width-4), "")
+			m.lines = append(m.lines, strings.Split(wrapped, "\n")...)
+		}
 		m.height = key.Height
+		m.offset = min(m.offset, max(0, len(m.lines)-m.page()))
 	case tea.KeyPressMsg:
 		switch key.String() {
 		case "ctrl+c", "esc", "q":
@@ -82,9 +88,9 @@ func (m menu) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "down", "j":
 			m.cursor = min(len(m.options)-1, m.cursor+1)
 		case "pgup":
-			m.offset = max(0, m.offset-5)
+			m.offset = max(0, m.offset-min(5, m.page()))
 		case "pgdown":
-			m.offset = min(max(0, len(m.lines)-m.page()), m.offset+5)
+			m.offset = min(max(0, len(m.lines)-m.page()), m.offset+min(5, m.page()))
 		case "space", " ":
 			if m.multi && len(m.options) > 0 {
 				m.options[m.cursor].Checked = !m.options[m.cursor].Checked
