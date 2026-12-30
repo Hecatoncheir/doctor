@@ -30,19 +30,41 @@ type Option struct {
 	Checked bool
 }
 
+// Section раскрывает подробности под одной строкой уже полученного отчёта.
+type Section struct {
+	Row      int
+	Label    string
+	Details  []string
+	Expanded bool
+}
+
 type menu struct {
 	title                         string
 	options                       []Option
 	lines, original               []string
+	section                       *Section
+	sectionStart                  int
 	cursor, width, height, offset int
 	multi, accepted               bool
 }
 
 func Choose(title string, lines []string, options []Option, multi bool) ([]int, error) {
+	return choose(menu{title: title, original: lines, options: options, multi: multi})
+}
+
+func ChooseReport(title string, lines []string, options []Option, section *Section) ([]int, error) {
+	if section != nil && len(section.Details) == 0 {
+		section = nil
+	}
+	return choose(menu{title: title, original: lines, options: options, section: section})
+}
+
+func choose(m menu) ([]int, error) {
 	if !Interactive() {
 		return nil, fmt.Errorf("нужен терминал. Для скриптов используйте doctor check --json")
 	}
-	m := menu{title: title, options: options, lines: lines, original: lines, multi: multi, width: 80, height: 24}
+	m.width, m.height = 80, 24
+	m.layout()
 	final, err := tea.NewProgram(m).Run()
 	if err != nil {
 		return nil, err
@@ -51,7 +73,7 @@ func Choose(title string, lines []string, options []Option, multi bool) ([]int, 
 	if !m.accepted {
 		return nil, nil
 	}
-	if !multi {
+	if !m.multi {
 		return []int{m.cursor}, nil
 	}
 	picked := []int{}
@@ -65,19 +87,66 @@ func Choose(title string, lines []string, options []Option, multi bool) ([]int, 
 
 func (m menu) Init() tea.Cmd { return nil }
 
+func (m *menu) layout() {
+	m.lines = nil
+	add := func(line string) {
+		wrapped := ansi.Wrap(line, max(10, m.width-4), "")
+		m.lines = append(m.lines, strings.Split(wrapped, "\n")...)
+	}
+	for i, line := range m.original {
+		if m.section == nil {
+			add(line)
+			continue
+		}
+		if i != m.section.Row {
+			add("  " + line)
+			continue
+		}
+		m.sectionStart = len(m.lines)
+		marker := "▸ "
+		if m.section.Expanded {
+			marker = "▾ "
+		}
+		add(marker + line)
+		if m.section.Expanded {
+			for _, detail := range m.section.Details {
+				add("    " + Clean(detail))
+			}
+		}
+	}
+	m.offset = min(m.offset, max(0, len(m.lines)-m.page()))
+}
+
+func (m *menu) sectionKey(key string) bool {
+	if m.section == nil {
+		return false
+	}
+	switch key {
+	case "right":
+		m.section.Expanded = true
+	case "left":
+		m.section.Expanded = false
+	case "space", " ":
+		m.section.Expanded = !m.section.Expanded
+	default:
+		return false
+	}
+	m.layout()
+	m.offset = min(m.sectionStart, max(0, len(m.lines)-m.page()))
+	return true
+}
+
 func (m menu) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch key := msg.(type) {
 	case tea.WindowSizeMsg:
-		m.width = key.Width
-		m.lines = nil
-		for _, line := range m.original {
-			wrapped := ansi.Wrap(line, max(10, m.width-4), "")
-			m.lines = append(m.lines, strings.Split(wrapped, "\n")...)
-		}
-		m.height = key.Height
-		m.offset = min(m.offset, max(0, len(m.lines)-m.page()))
+		m.width, m.height = key.Width, key.Height
+		m.layout()
 	case tea.KeyPressMsg:
-		switch key.String() {
+		name := key.String()
+		if m.sectionKey(name) {
+			return m, nil
+		}
+		switch name {
 		case "ctrl+c", "esc", "q":
 			return m, tea.Quit
 		case "enter":
@@ -136,6 +205,13 @@ func (m menu) View() tea.View {
 		}
 	}
 	hint := "↑↓ выбор    Enter подтвердить    Esc назад"
+	if m.section != nil {
+		action := "раскрыть"
+		if m.section.Expanded {
+			action = "свернуть"
+		}
+		hint = "Пробел " + action + " " + m.section.Label + "    " + hint
+	}
 	if m.multi {
 		hint = "Пробел отметить    " + hint
 	}

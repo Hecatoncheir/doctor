@@ -48,42 +48,53 @@ func settings(a *app.App) (bool, error) {
 	return true, a.Save(s)
 }
 
+func reportLines(r app.Report, note string, sensors *ui.Section) []string {
+	sensors.Details = nil
+	lines := []string{}
+	var details []string
+	if note != "" {
+		lines = append(lines, ui.Clean(note))
+	}
+	for _, it := range r.Results {
+		color := map[string]int{"PASS": 32, "INFO": 36, "WARN": 33, "CRITICAL": 31, "FAIL": 31, "ERROR": 31}[it.Status]
+		lines = append(lines, fmt.Sprintf("\033[%dm%-9s\033[0m %-22s %s", color, it.Status, it.Name, ui.Clean(it.Message)))
+		if it.ID == "hardware.sensors" && len(it.Details) > 0 {
+			sensors.Row = len(lines) - 1
+			sensors.Details = it.Details
+			continue
+		}
+		if len(it.Details) > 0 {
+			details = append(details, "", it.Name)
+			for _, line := range it.Details {
+				details = append(details, "  "+ui.Clean(line))
+			}
+		}
+	}
+	for _, err := range r.Errors {
+		lines = append(lines, "! "+ui.Clean(err))
+	}
+	if len(r.Recommendations) > 0 {
+		lines = append(lines, "", "Рекомендовано к установке")
+	}
+	for _, t := range r.Recommendations {
+		lines = append(lines, "+ "+t.Binary+" · "+t.Description)
+	}
+	return append(lines, details...)
+}
+
 func dashboard(ctx context.Context, a *app.App) error {
 	if a.First && len(a.Entries) > 0 {
 		if ok, err := settings(a); err != nil || !ok {
 			return err
 		}
 	}
+	sensors := ui.Section{Label: "датчики"}
 	note := ""
 	for {
 		r := a.Run(ctx, "")
-		lines := []string{}
-		var details []string
-		if note != "" {
-			lines = append(lines, ui.Clean(note))
-			note = ""
-		}
-		for _, it := range r.Results {
-			color := map[string]int{"PASS": 32, "INFO": 36, "WARN": 33, "CRITICAL": 31, "FAIL": 31, "ERROR": 31}[it.Status]
-			lines = append(lines, fmt.Sprintf("\033[%dm%-9s\033[0m %-22s %s", color, it.Status, it.Name, ui.Clean(it.Message)))
-			if len(it.Details) > 0 {
-				details = append(details, "", it.Name)
-				for _, line := range it.Details {
-					details = append(details, "  "+ui.Clean(line))
-				}
-			}
-		}
-		for _, err := range r.Errors {
-			lines = append(lines, "! "+ui.Clean(err))
-		}
-		if len(r.Recommendations) > 0 {
-			lines = append(lines, "", "Рекомендовано к установке")
-		}
-		for _, t := range r.Recommendations {
-			lines = append(lines, "+ "+t.Binary+" · "+t.Description)
-		}
-		lines = append(lines, details...)
-		selected, err := ui.Choose(strings.ToUpper(a.System.OS)+" / "+a.System.Arch+"   "+a.System.Distro, lines, options("Повторить диагностику", "Рекомендации и установка", "Настройки проверок", "Добавить модули из Git", "Обновление и очистка", "Выйти"), false)
+		lines := reportLines(r, note, &sensors)
+		note = ""
+		selected, err := ui.ChooseReport(strings.ToUpper(a.System.OS)+" / "+a.System.Arch+"   "+a.System.Distro, lines, options("Повторить диагностику", "Рекомендации и установка", "Настройки проверок", "Добавить модули из Git", "Обновление и очистка", "Выйти"), &sensors)
 		if err != nil || selected == nil {
 			return err
 		}
