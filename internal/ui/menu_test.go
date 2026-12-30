@@ -35,9 +35,9 @@ func TestIndependentSections(t *testing.T) {
 	if !strings.Contains(view, "› ▸ Температура") || strings.Contains(view, "SSD") || strings.Contains(view, "Строка модуля") {
 		t.Fatal(view)
 	}
-	m = press(m, tea.KeyEnter)
+	m = press(m, tea.KeySpace)
 	if !m.expanded["hardware.sensors"] || m.accepted {
-		t.Fatal("Enter должен раскрыть проверку")
+		t.Fatal("Пробел должен раскрыть проверку")
 	}
 	m = press(m, tea.KeyDown)
 	m = press(m, 'l')
@@ -59,7 +59,7 @@ func TestIndependentSections(t *testing.T) {
 		t.Fatal(m.expanded)
 	}
 	m = press(m, tea.KeySpace)
-	m = press(m, tea.KeyEnter)
+	m = press(m, tea.KeySpace)
 	if m.expanded["example.extra"] || m.accepted {
 		t.Fatal(m.expanded)
 	}
@@ -99,7 +99,7 @@ func TestReportMenuNavigation(t *testing.T) {
 
 func TestRefreshByID(t *testing.T) {
 	m := sampleReport()
-	m = press(m, tea.KeyEnter)
+	m = press(m, tea.KeySpace)
 	m.original = []ReportLine{
 		{ID: "example.extra", Text: "Другая проверка", Details: []string{"Закрыто"}},
 		{ID: "hardware.sensors", Text: "Обновлено", Details: []string{"Новое показание"}},

@@ -31,7 +31,7 @@ func (s System) orphanWarnings(names []string) map[string]string {
 	warnings := map[string]string{}
 	for _, name := range names {
 		if name == "gcc-libs" {
-			warnings[name] = "Библиотеки GCC могут требоваться локально собранным программам"
+			warnings[name] = s.Style.Text("warn.gcc")
 			continue
 		}
 		bin, known := developerTools[name]
@@ -39,12 +39,12 @@ func (s System) orphanWarnings(names []string) map[string]string {
 			continue
 		}
 		if file := projectFile(name); file != "" {
-			warnings[name] = "Может требоваться проекту · в текущем каталоге есть " + file
+			warnings[name] = s.Style.Text("warn.file") + " " + file
 			continue
 		}
-		warnings[name] = "Инструмент разработки, проверьте использование в проектах"
+		warnings[name] = s.Style.Text("warn.tool")
 		if bin != "" && s.Available(bin) {
-			warnings[name] = "Инструмент разработки · " + bin + " доступен в PATH, проверьте использование в проектах"
+			warnings[name] = s.Style.Text("warn.tool") + " · " + bin + " " + s.Style.Text("warn.path")
 		}
 	}
 	return warnings

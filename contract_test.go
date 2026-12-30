@@ -113,3 +113,69 @@ func TestHardwareWASM(t *testing.T) {
 	check("hardware.sensors", "hardware.sensors", "[]", "UNKNOWN", "Нет показаний")
 	check("hardware.sensors", "hardware.sensors", `[{"chip":"foo","label":"A","celsius":43},{"chip":"bar","device":"SSD","label":"B","celsius":82}]`, "INFO", "Максимум 82.0 °C · SSD (bar) · B")
 }
+
+func TestPerformanceModules(t *testing.T) {
+	a := newTestApp(t)
+	a.Scan(t.Context(), bundled, "", true)
+	tests := []struct {
+		id, raw, status string
+		count           int
+		value           float64
+	}{
+		{"cpu.usage", `{"before":{"cpu":{"busy":0,"total":20}},"after":{"cpu":{"busy":1,"total":24}}}`, "INFO", 1, 25},
+		{"cpu.usage", `{"before":{"cpu":{"busy":0,"total":20}},"after":{"cpu":{"busy":0,"total":20}}}`, "UNKNOWN", 0, 0},
+		{"system.pressure", `{"cpu.some":[1,2,3]}`, "UNKNOWN", 3, 1},
+		{"system.pressure", `{}`, "UNKNOWN", 0, 0},
+		{"cpu.load", `{"cpus":8,"averages":[1.25,1,2]}`, "INFO", 3, 1.25},
+	}
+	input, result := schema(t, "input"), schema(t, "result")
+	for _, tc := range tests {
+		found := false
+		for _, e := range a.Entries {
+			if e.ID != tc.id {
+				continue
+			}
+			found = true
+			in := sdk.Input{OS: "linux", Arch: "amd64", Facts: map[string]json.RawMessage{tc.id: []byte(tc.raw)}}
+			validateJSON(t, input, in)
+			r := a.Engine.Check(t.Context(), e.Module, in)
+			validateJSON(t, result, r)
+			if r.Status != tc.status || len(r.Metrics) != tc.count || tc.count > 0 && r.Metrics[0].Value != tc.value {
+				t.Fatal(tc, r)
+			}
+		}
+		if !found {
+			t.Fatal(tc.id)
+		}
+	}
+}
+
+func TestHardwareProfiles(t *testing.T) {
+	a := newTestApp(t)
+	a.Scan(t.Context(), bundled, "", true)
+	tests := map[string]string{
+		"cpu.frequency":    `[{"policy":"policy0","current":2300000,"min":500000,"max":4000000}]`,
+		"cpu.microcode":    `{"cpu0":"0x32"}`,
+		"cpu.governor":     `{"policy0":"powersave"}`,
+		"cpu.throttling":   `{"cpu0":"0","cpu1":"2"}`,
+		"system.processes": `{"cpu":[{"pid":1,"name":"init","cpu":0.1,"rss":1}],"memory":[{"pid":1,"name":"init","cpu":0.1,"rss":1}]}`,
+	}
+	input, result := schema(t, "input"), schema(t, "result")
+	for _, e := range a.Entries {
+		raw, ok := tests[e.ID]
+		if !ok {
+			continue
+		}
+		in := sdk.Input{OS: "linux", Arch: "amd64", Facts: map[string]json.RawMessage{e.ID: []byte(raw)}}
+		validateJSON(t, input, in)
+		r := a.Engine.Check(t.Context(), e.Module, in)
+		validateJSON(t, result, r)
+		if r.Status != "INFO" {
+			t.Fatal(e.ID, r)
+		}
+		delete(tests, e.ID)
+	}
+	if len(tests) > 0 {
+		t.Fatal(tests)
+	}
+}

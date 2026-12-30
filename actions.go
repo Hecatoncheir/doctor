@@ -11,6 +11,7 @@ import (
 	"github.com/Hecatoncheir/doctor/internal/app"
 	"github.com/Hecatoncheir/doctor/internal/catalog"
 	"github.com/Hecatoncheir/doctor/internal/maintenance"
+	"github.com/Hecatoncheir/doctor/internal/presentation"
 	"github.com/Hecatoncheir/doctor/internal/repository"
 	"github.com/Hecatoncheir/doctor/internal/selfupdate"
 	p "github.com/Hecatoncheir/doctor/sdk/protocol"
@@ -22,12 +23,13 @@ type plan = maintenance.Plan
 
 type request struct {
 	Action string   `json:"action" jsonschema:"update, clean, install, track или settings"`
-	Target string   `json:"target" jsonschema:"update: self, modules, system, managers, flatpak, flatpak-system. clean: summary (только оценка), cache, yay, orphans, flatpak, flatpak-system. install: имя зависимости или URL Git. track: URL Git и один ID в names. settings: recommended, all, custom"`
-	Names  []string `json:"names,omitempty" jsonschema:"Имена для clean orphans, ID проверок для settings custom или один ID для update modules"`
+	Target string   `json:"target" jsonschema:"update: self, modules, system, managers, flatpak, flatpak-system. clean: summary (только оценка), cache, yay, orphans, flatpak, flatpak-system. install: имя зависимости или URL Git. track: URL Git и один ID в names. settings: recommended, all, custom, theme, language, profiles, overrides, network, startup"`
+	Names  []string `json:"names,omitempty" jsonschema:"Для startup режим quick, all, manual или custom с последующими ID проверок. Для profiles список ID, для overrides +ID или -ID, для network on или off. Имена для clean orphans, ID проверок для settings custom или один ID для update modules, settings theme или settings language"`
 }
 
 func prepare(ctx context.Context, a *app.App, r request) (plan, error) {
 	system := maintenance.New(a.Manager)
+	system.Style = a.Style
 	switch r.Action {
 	case "update":
 		if len(r.Names) > 0 && r.Target != "modules" {
@@ -35,7 +37,7 @@ func prepare(ctx context.Context, a *app.App, r request) (plan, error) {
 		}
 		switch r.Target {
 		case "self":
-			return doctorPlan(ctx)
+			return doctorPlan(ctx, a.Style)
 		case "modules":
 			return modulePlan(ctx, a, r.Names)
 		default:
@@ -60,7 +62,25 @@ func prepare(ctx context.Context, a *app.App, r request) (plan, error) {
 }
 
 func settingsPlan(a *app.App, r request) (plan, error) {
-	s := app.Settings{All: r.Target == "all"}
+	if r.Target == "profiles" || r.Target == "network" || r.Target == "overrides" || r.Target == "startup" {
+		s, err := profileSettings(a, r)
+		if err != nil {
+			return plan{}, err
+		}
+		return plan{Title: a.Style.Text("save.set") + " · " + r.Target, Details: r.Names, Apply: func(context.Context) error { return a.Save(s) }}, nil
+	}
+	if r.Target == "theme" || r.Target == "language" {
+		if len(r.Names) != 1 {
+			return plan{}, fmt.Errorf("укажите один ID из doctor_list")
+		}
+		s, err := preference(a, r.Target, r.Names[0])
+		if err != nil {
+			return plan{}, err
+		}
+		return plan{Title: a.Style.Text(r.Target) + " · " + r.Names[0], Apply: func(context.Context) error { return a.Save(s) }}, nil
+	}
+	s := a.Settings
+	s.All, s.Selected, s.Profiles = r.Target == "all", nil, nil
 	if r.Target != "custom" && r.Target != "all" && r.Target != "recommended" {
 		return plan{}, fmt.Errorf("неизвестный набор")
 	}
@@ -80,25 +100,25 @@ func settingsPlan(a *app.App, r request) (plan, error) {
 			}
 		}
 	}
-	return plan{Title: "Сохранить набор " + r.Target, Details: r.Names, Apply: func(context.Context) error { return a.Save(s) }}, nil
+	return plan{Title: a.Style.Text("save.set") + " · " + r.Target, Details: r.Names, Apply: func(context.Context) error { return a.Save(s) }}, nil
 }
 
-func doctorPlan(ctx context.Context) (plan, error) {
+func doctorPlan(ctx context.Context, style presentation.Style) (plan, error) {
 	tag, asset, err := selfupdate.Check(ctx, version, variant)
 	if err != nil {
 		return plan{}, err
 	}
 	if tag == "" {
-		return plan{Title: "В GitHub Releases пока нет стабильного выпуска Doctor"}, nil
+		return plan{Title: style.Text("self.empty")}, nil
 	}
 	if asset.Name == "" {
-		return plan{Title: "Doctor " + version + " · обновление не требуется"}, nil
+		return plan{Title: "Doctor " + version + " · " + style.Text("self.ok")}, nil
 	}
 	exe, err := os.Executable()
 	if err != nil {
 		return plan{}, err
 	}
-	return plan{Title: "Обновить Doctor " + version + " → " + tag, Details: []string{asset.URL, asset.Digest, exe, "Предыдущая версия останется в " + exe + ".previous. После обновления перезапустите Doctor."}, Apply: func(ctx context.Context) error { return asset.Apply(ctx, exe) }}, nil
+	return plan{Title: style.Text("self.update") + " " + version + " → " + tag, Details: []string{asset.URL, asset.Digest, exe, style.Text("self.saved") + " " + exe + ".previous. " + style.Text("self.restart")}, Apply: func(ctx context.Context) error { return asset.Apply(ctx, exe) }}, nil
 }
 
 func modulePlan(ctx context.Context, a *app.App, names []string) (plan, error) {
@@ -111,12 +131,12 @@ func modulePlan(ctx context.Context, a *app.App, names []string) (plan, error) {
 		return plan{}, err
 	}
 	if len(updates) == 0 && len(notes) == 0 {
-		return plan{Title: "Управляемых модулей не найдено"}, nil
+		return plan{Title: a.Style.Text("modules.empty")}, nil
 	}
 	for _, u := range updates {
 		notes = append(notes, u.Description())
 	}
-	p := plan{Title: fmt.Sprintf("Обновления WASM · %d", len(updates)), Details: notes}
+	p := plan{Title: fmt.Sprintf("%s · %d", a.Style.Text("modules.updates"), len(updates)), Details: notes}
 	if len(updates) > 0 {
 		p.Apply = func(context.Context) error {
 			for _, u := range updates {
@@ -131,21 +151,29 @@ func modulePlan(ctx context.Context, a *app.App, names []string) (plan, error) {
 }
 
 func dependencyPlan(ctx context.Context, a *app.App, name string) (plan, error) {
+	tool, err := dependency(a, name)
+	if err != nil {
+		return plan{}, err
+	}
+	return toolPlan(ctx, a, tool)
+}
+
+func dependency(a *app.App, name string) (p.Tool, error) {
 	switch name {
 	case "git":
-		return toolPlan(ctx, a, p.Tool{Binary: "git"})
+		return p.Tool{Binary: "git"}, nil
 	case "paccache", "checkupdates", "pacman-contrib":
 		if name == "pacman-contrib" {
 			name = "checkupdates"
 		}
-		return toolPlan(ctx, a, p.Tool{Binary: name, Packages: map[string]string{"arch": "pacman-contrib"}})
+		return p.Tool{Binary: name, Packages: map[string]string{"arch": "pacman-contrib"}}, nil
 	}
-	for _, t := range a.Run(ctx, "all").Recommendations {
+	for _, t := range a.MissingTools() {
 		if name != "" && (name == t.Binary || name == t.Packages[a.System.Distro]) {
-			return toolPlan(ctx, a, t)
+			return t, nil
 		}
 	}
-	return plan{}, fmt.Errorf("нет недостающей зависимости %q", name)
+	return p.Tool{}, fmt.Errorf("нет недостающей зависимости %q", name)
 }
 
 func toolPlan(ctx context.Context, a *app.App, t p.Tool) (plan, error) {
@@ -153,11 +181,11 @@ func toolPlan(ctx context.Context, a *app.App, t p.Tool) (plan, error) {
 	if err != nil {
 		return plan{}, err
 	}
-	source := "официальный репозиторий · pacman"
+	source := a.Style.Text("install.official")
 	if c.Manager == "yay" {
-		source = "AUR · yay · проверьте сборочный сценарий перед установкой"
+		source = a.Style.Text("install.aur")
 	}
-	return plan{Title: "Установить " + c.Package + " для " + t.Binary, Details: []string{source}, Apply: func(ctx context.Context) error { return a.Manager.Install(ctx, c) }}, nil
+	return plan{Title: a.Style.Text("install.package") + " " + c.Package + " " + a.Style.Text("install.for") + " " + t.Binary, Details: []string{source}, Apply: func(ctx context.Context) error { return a.Manager.Install(ctx, c) }}, nil
 }
 
 func gitPlan(ctx context.Context, a *app.App, url string) (plan, error) {
@@ -175,7 +203,7 @@ func gitPlan(ctx context.Context, a *app.App, url string) (plan, error) {
 	for _, f := range files {
 		details = append(details, fmt.Sprintf("%s · %s · %s", f.ID, f.Version, f.Name))
 	}
-	return plan{Title: "Установить модули из доверенного репозитория", Details: details, Apply: func(context.Context) error {
+	return plan{Title: a.Style.Text("install.git"), Details: details, Apply: func(context.Context) error {
 		if err := repository.Save(a.Directory, files); err != nil {
 			return err
 		}
@@ -202,7 +230,7 @@ func trackPlan(ctx context.Context, a *app.App, url string, names []string) (pla
 		if err := repository.Track(a.Directory, f, false); err != nil {
 			return plan{}, err
 		}
-		return plan{Title: "Связать существующий модуль " + f.ID + " с источником обновлений", Details: []string{url, f.Revision, f.Version}, Apply: func(context.Context) error { return repository.Track(a.Directory, f, true) }}, nil
+		return plan{Title: a.Style.Text("track.module") + " · " + f.ID, Details: []string{url, f.Revision, f.Version}, Apply: func(context.Context) error { return repository.Track(a.Directory, f, true) }}, nil
 	}
 	return plan{}, fmt.Errorf("модуль %q не найден в репозитории", names[0])
 }

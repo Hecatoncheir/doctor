@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/Hecatoncheir/doctor/internal/packages"
+	"github.com/Hecatoncheir/doctor/internal/presentation"
 )
 
 type Plan struct {
@@ -25,11 +26,12 @@ type Plan struct {
 }
 
 type System struct {
+	Style presentation.Style
 	packages.Manager
 	Read func(context.Context, string, ...string) (string, error)
 }
 
-func New(m packages.Manager) System { return System{m, read} }
+func New(m packages.Manager) System { return System{Manager: m, Read: read} }
 
 func read(ctx context.Context, name string, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
@@ -98,7 +100,7 @@ func (s System) Upgrade(ctx context.Context, scope string) (Plan, error) {
 		installed, err := s.Read(ctx, "pacman", "-Q", bin)
 		if err != nil || installed == "" {
 			unknownManager = true
-			info = append(info, bin+" · версия пакета неизвестна")
+			info = append(info, bin+" · "+s.Style.Text("manager.unknown"))
 			continue
 		}
 		name := strings.Fields(installed)[0]
@@ -108,19 +110,19 @@ func (s System) Upgrade(ctx context.Context, scope string) (Plan, error) {
 				upgradeManager = true
 			}
 		}
-		info = append(info, "Менеджер · "+installed)
+		info = append(info, s.Style.Text("manager")+" · "+installed)
 	}
 	if scope == "managers" && unknownManager && !upgradeManager {
-		return s.action("Не все версии менеджеров удалось определить", info), nil
+		return s.action(s.Style.Text("manager.partial"), info), nil
 	}
 	if scope == "managers" && !upgradeManager {
-		return s.action("Новых версий менеджеров не найдено", info), nil
+		return s.action(s.Style.Text("manager.none"), info), nil
 	}
 	if len(updates) == 0 {
-		return s.action("Обновлений пакетов нет", info), nil
+		return s.action(s.Style.Text("packages.none"), info), nil
 	}
 	info = append(info, updates...)
-	return s.action("Полное обновление Arch Linux вместе с менеджерами пакетов", info, cmd...), nil
+	return s.action(s.Style.Text("packages.update"), info, cmd...), nil
 }
 
 func (s System) flatpak(ctx context.Context, scope string, clean bool) (Plan, error) {
@@ -141,9 +143,9 @@ func (s System) flatpak(ctx context.Context, scope string, clean bool) (Plan, er
 		return Plan{}, err
 	}
 	if list == "" {
-		return s.action("Обновлений Flatpak "+where+" нет", nil), nil
+		return s.action(s.Style.Text("flatpak.none")+" "+where, nil), nil
 	}
-	return s.action("Обновление Flatpak "+where, strings.Split(list, "\n"), "flatpak", "update", where), nil
+	return s.action(s.Style.Text("flatpak.update")+" "+where, strings.Split(list, "\n"), "flatpak", "update", where), nil
 }
 
 func (s System) Clean(ctx context.Context, scope string, names []string) (Plan, error) {
@@ -181,7 +183,7 @@ func (s System) orphans(ctx context.Context, names []string) (Plan, error) {
 		return Plan{}, err
 	}
 	if len(names) == 0 {
-		return Plan{Title: "Кандидаты pacman -Qdtq · удаление только по имени через doctor clean orphans <имя>", Details: candidates, Warnings: s.orphanWarnings(candidates)}, nil
+		return Plan{Title: s.Style.Text("orphans.preview"), Details: candidates, Warnings: s.orphanWarnings(candidates)}, nil
 	}
 	for _, name := range names {
 		if !packageName.MatchString(name) || !slices.Contains(candidates, name) {
@@ -189,7 +191,7 @@ func (s System) orphans(ctx context.Context, names []string) (Plan, error) {
 		}
 	}
 	cmd := append([]string{"sudo", "pacman", "-R", "--"}, names...)
-	p := s.action("Удаление только выбранных зависимостей", names, cmd...)
+	p := s.action(s.Style.Text("orphans.remove"), names, cmd...)
 	p.Warnings = s.orphanWarnings(names)
 	run := p.Apply
 	p.Apply = func(ctx context.Context) error {
@@ -217,7 +219,7 @@ func (s System) cache(ctx context.Context, scope string) (Plan, error) {
 		return Plan{}, err
 	}
 	if len(args) == 0 {
-		return Plan{Title: "Нет каталогов сборки yay"}, nil
+		return Plan{Title: s.Style.Text("cache.no-yay")}, nil
 	}
 	cmd := []string{"sudo", "paccache", "-r"}
 	if scope == "yay" {
@@ -231,9 +233,9 @@ func (s System) cache(ctx context.Context, scope string) (Plan, error) {
 		return Plan{}, err
 	}
 	if data == "" || strings.Contains(data, "no candidate packages found") {
-		return Plan{Title: "Нет старых архивов пакетов"}, nil
+		return Plan{Title: s.Style.Text("cache.none")}, nil
 	}
-	p := s.action("Удалить старые архивы · оставить последнюю версию каждого пакета", strings.Split(data, "\n"), append(cmd, args...)...)
+	p := s.action(s.Style.Text("cache.remove"), strings.Split(data, "\n"), append(cmd, args...)...)
 	return recheck(p, preview, data), nil
 }
 
@@ -254,9 +256,9 @@ func (s System) unused(ctx context.Context, where string) (Plan, error) {
 		return Plan{}, fmt.Errorf("для предпросмотра Flatpak нужны python-gobject и libflatpak: %w", err)
 	}
 	if list == "" {
-		return Plan{Title: "Неиспользуемых сред Flatpak " + where + " нет"}, nil
+		return Plan{Title: s.Style.Text("flatpak.used") + " " + where}, nil
 	}
-	p := s.action("Очистка неиспользуемых сред Flatpak "+where, strings.Split(list, "\n"), "flatpak", "uninstall", where, "--unused")
+	p := s.action(s.Style.Text("flatpak.clean")+" "+where, strings.Split(list, "\n"), "flatpak", "uninstall", where, "--unused")
 	return recheck(p, preview, list), nil
 }
 

@@ -1,0 +1,8 @@
+{
+  "id": "doctor", "name": "Doctor",
+  "colors": {
+    "background": "#11161e", "text": "#e5e9f1", "muted": "#a1aec2",
+    "border": "#43536a", "accent": "#61ddd5", "selection": "#1b343c",
+    "success": "#a5da90", "warning": "#ffbf72", "error": "#ff858d", "meter": "#bca9fd"
+  }
+}

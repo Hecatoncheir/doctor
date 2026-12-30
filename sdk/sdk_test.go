@@ -37,3 +37,37 @@ func TestOptionalDetails(t *testing.T) {
 		t.Fatal(string(data), err)
 	}
 }
+
+func TestMessages(t *testing.T) {
+	in := Input{Messages: map[string]string{"test": "{1} · {0} · 100%"}}
+	if got := in.Text("test", "", "{1}", "hello"); got != "hello · {1} · 100%" {
+		t.Fatal(got)
+	}
+	if got := in.Text("missing", "Всего {0}", "19"); got != "Всего 19" {
+		t.Fatal(got)
+	}
+}
+
+func TestScheduleMetadata(t *testing.T) {
+	c := Check{Category: "cpu", Profiles: []string{"performance"}, Monitoring: &Monitoring{Supported: true, Interval: 2}, Execution: &Execution{Cost: "light"}}
+	m := c.Manifest()
+	if m.API != 1 || m.Category != "cpu" || m.Profiles[0] != "performance" || m.Monitoring.Interval != 2 || m.Execution.Cost != "light" {
+		t.Fatal(m)
+	}
+	v := Percent("cpu", "CPU", 0)
+	if *v.Min != 0 || *v.Max != 100 || v.Value != 0 || v.Kind != "gauge" {
+		t.Fatal(v)
+	}
+}
+
+func TestMetricValue(t *testing.T) {
+	var v Metric
+	for _, input := range []string{`{"value":null}`, `{}`} {
+		if json.Unmarshal([]byte(input), &v) == nil {
+			t.Fatal(input)
+		}
+	}
+	if err := json.Unmarshal([]byte(`{"key":"v","value":0,"kind":"gauge"}`), &v); err != nil || v.Key != "v" || v.Value != 0 {
+		t.Fatal(v, err)
+	}
+}

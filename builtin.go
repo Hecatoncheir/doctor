@@ -4,7 +4,7 @@ package main
 
 import "embed"
 
-//go:embed builtin/*.wasm
+//go:embed builtin/official.wasm
 var bundled embed.FS
 
 const variant = "doctor"

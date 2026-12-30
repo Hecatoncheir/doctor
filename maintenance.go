@@ -9,10 +9,11 @@ import (
 	"strings"
 
 	"github.com/Hecatoncheir/doctor/internal/app"
+	"github.com/Hecatoncheir/doctor/internal/presentation"
 	"github.com/Hecatoncheir/doctor/internal/ui"
 )
 
-func showPlan(ctx context.Context, p plan, preview, asJSON bool) error {
+func showPlan(ctx context.Context, p plan, preview, asJSON bool, style presentation.Style) error {
 	if asJSON {
 		return json.NewEncoder(os.Stdout).Encode(p)
 	}
@@ -26,13 +27,13 @@ func showPlan(ctx context.Context, p plan, preview, asJSON bool) error {
 	if preview || p.Apply == nil {
 		return nil
 	}
-	if !confirm("Выполнить показанное действие?") {
-		return fmt.Errorf("действие отменено")
+	if !confirm(style.Text("confirm") + " " + style.Text("yesno")) {
+		return fmt.Errorf("%s", style.Text("cancel"))
 	}
 	if err := p.Apply(ctx); err != nil {
 		return err
 	}
-	fmt.Println("Готово")
+	fmt.Println(style.Text("done"))
 	return nil
 }
 
@@ -71,23 +72,27 @@ func maintenanceCLI(ctx context.Context, args []string, asJSON bool) error {
 	if err != nil {
 		return err
 	}
-	return showPlan(ctx, p, preview, asJSON)
+	return showPlan(ctx, p, preview, asJSON, a.Style)
 }
 
 func maintenanceUI(ctx context.Context, a *app.App) error {
-	labels := []string{"Doctor", "Модули WASM", "Пакеты Arch и AUR", "Менеджеры пакетов", "Flatpak пользователя", "Flatpak системы", "Старые архивы pacman", "Старые архивы yay", "Неиспользуемые зависимости", "Неиспользуемые среды Flatpak пользователя", "Неиспользуемые среды Flatpak системы"}
+	t := a.Style.Text
+	labels := []string{"Doctor"}
+	for _, k := range []string{"modules", "system", "managers", "flatpak", "flatpak-system", "cache", "yay", "orphans", "user", "shared"} {
+		labels = append(labels, t("maintenance."+k))
+	}
 	targets := []string{"self", "modules", "system", "managers", "flatpak", "flatpak-system", "cache", "yay", "orphans", "flatpak", "flatpak-system"}
-	lines := []string{"Сначала Doctor покажет план. Для изменения потребуется подтверждение."}
+	lines := []string{t("maintenance.help")}
 	if a.Manager.Distro == "arch" && a.Manager.Available("paccache") {
 		summary, err := prepare(ctx, a, request{Action: "clean", Target: "summary"})
 		if err != nil {
-			lines = append(lines, "Оценка кешей недоступна · "+ui.Clean(err.Error()))
+			lines = append(lines, t("maintenance.error")+" · "+ui.Clean(err.Error()))
 		} else {
 			lines = append(lines, summary.Title)
 			lines = append(lines, summary.Details...)
 		}
 	}
-	choice, err := ui.Choose("Обновление и очистка", lines, options(labels...), false)
+	choice, err := ui.Choose(a.Style, t("maintenance"), lines, options(labels...), false)
 	if err != nil || len(choice) == 0 {
 		return err
 	}
@@ -101,7 +106,7 @@ func maintenanceUI(ctx context.Context, a *app.App) error {
 		return err
 	}
 	if r.Target == "orphans" && len(p.Details) > 0 {
-		ids, err := ui.Choose("Выберите зависимости для удаления", nil, options(p.DisplayDetails()...), true)
+		ids, err := ui.Choose(a.Style, t("maintenance.select"), nil, options(p.DisplayDetails()...), true)
 		if err != nil || len(ids) == 0 {
 			return err
 		}
@@ -113,9 +118,9 @@ func maintenanceUI(ctx context.Context, a *app.App) error {
 			return err
 		}
 	}
-	if err = showPlan(ctx, p, false, false); err != nil {
+	if err = showPlan(ctx, p, false, false, a.Style); err != nil {
 		return err
 	}
-	ask("Enter — вернуться к диагностике")
+	ask(t("maintenance.back"))
 	return nil
 }

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/Hecatoncheir/doctor/internal/app"
+	"github.com/Hecatoncheir/doctor/internal/presentation"
 	p "github.com/Hecatoncheir/doctor/sdk/protocol"
 )
 
@@ -14,7 +15,7 @@ func TestReportDetails(t *testing.T) {
 		{ID: "storage.nvme", Name: "Накопители", Result: p.Result{Status: "UNKNOWN", Message: "SMART", Details: []string{"Нет доступа"}}},
 		{ID: "example.custom", Name: "Модуль", Result: p.Result{Status: "INFO", Message: "Сводка", Details: []string{"Дополнительно"}}},
 	}, Errors: []string{"Ошибка"}}
-	lines := reportLines(r, "Сообщение")
+	lines := reportLines(r, "Сообщение", presentation.Style{})
 	if len(lines) != 5 || lines[0].ID != "" || lines[4].ID != "" {
 		t.Fatal(lines)
 	}

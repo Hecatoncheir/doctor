@@ -38,3 +38,6 @@ require (
 	github.com/xo/terminfo v1.0.0 // indirect
 	golang.org/x/sync v0.22.0 // indirect
 )
+
+// До публикации SDK с поддержкой переводов используем локальный модуль и при GOWORK=off.
+replace github.com/Hecatoncheir/doctor/sdk v0.1.1-0.20261230001233-aa2bdfed92c3 => ./sdk

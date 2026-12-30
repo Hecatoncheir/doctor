@@ -5,8 +5,10 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/Hecatoncheir/doctor/internal/app"
+	"github.com/Hecatoncheir/doctor/internal/presentation"
 	"github.com/Hecatoncheir/doctor/internal/ui"
 )
 
@@ -18,25 +20,34 @@ func options(items ...string) []ui.Option {
 	return out
 }
 
-func settings(a *app.App) (bool, error) {
-	picks, err := ui.Choose("Набор проверок", []string{"Выбор сохраняется на этом компьютере. Его можно изменить в настройках."}, options("Рекомендовано", "Все применимые проверки", "Выбрать вручную"), false)
+func selectChecks(a *app.App, load func()) (bool, error) {
+	t := a.Style.Text
+	picks, err := ui.Choose(a.Style, t("preset"), []string{t("preset.help")}, options(t("recommended"), t("all"), t("manual"), t("profiles")), false)
 	if err != nil || picks == nil {
 		return false, err
 	}
-	s := app.Settings{All: picks[0] == 1}
+	if picks[0] >= 2 && load != nil {
+		load()
+	}
+	if picks[0] == 3 {
+		return selectProfiles(a)
+	}
+	s := a.Settings
+	s.Profiles = nil
+	s.All, s.Selected = picks[0] == 1, nil
 	if picks[0] == 2 {
 		var items []ui.Option
 		var ids []string
 		for _, e := range a.Entries {
 			if a.System.Applies(e.Manifest) {
-				items = append(items, ui.Option{Text: e.Name + " · " + e.ID, Checked: a.Settings.Enabled(e)})
+				items = append(items, ui.Option{Text: a.Name(e) + " · " + e.ID, Checked: a.Settings.Enabled(e)})
 				ids = append(ids, e.ID)
 			}
 		}
 		if len(items) == 0 {
-			return false, fmt.Errorf("нет применимых модулей")
+			return false, fmt.Errorf("%s", t("no.modules"))
 		}
-		chosen, err := ui.Choose("Выберите проверки", nil, items, true)
+		chosen, err := ui.Choose(a.Style, t("choose"), nil, items, true)
 		if err != nil || chosen == nil {
 			return false, err
 		}
@@ -48,7 +59,7 @@ func settings(a *app.App) (bool, error) {
 	return true, a.Save(s)
 }
 
-func reportLines(r app.Report, note string) []ui.ReportLine {
+func reportLines(r app.Report, note string, style presentation.Style) []ui.ReportLine {
 	var lines []ui.ReportLine
 	add := func(text string) {
 		lines = append(lines, ui.ReportLine{Text: text})
@@ -57,47 +68,68 @@ func reportLines(r app.Report, note string) []ui.ReportLine {
 		add(ui.Clean(note))
 	}
 	for _, it := range r.Results {
+		if it.Status == app.Waiting {
+			it.Message = style.Text("run.wait")
+		}
 		lines = append(lines, ui.ReportLine{
-			ID: it.ID, Status: it.Status, Name: it.Name,
-			Text: ui.Clean(it.Message), Details: it.Details,
+			ID: it.ID, Status: it.Status, Name: it.Name, Tools: it.Recommendations,
+			Text: ui.Clean(it.Message), Details: it.Details, UsedPercent: it.UsedPercent, Metrics: it.Metrics,
 		})
 	}
 	for _, err := range r.Errors {
 		add("! " + ui.Clean(err))
 	}
-	if len(r.Recommendations) > 0 {
-		add("")
-		add("Рекомендовано к установке")
-	}
-	for _, t := range r.Recommendations {
-		add("+ " + t.Binary + " · " + t.Description)
-	}
 	return lines
 }
 
+func reportFrame(a *app.App, r app.Report, note string) ui.Frame {
+	return ui.Frame{Rows: reportLines(r, note, a.Style), Installer: recommendationInstaller(a, r)}
+}
+
 func dashboard(ctx context.Context, a *app.App) error {
-	if a.First && len(a.Entries) > 0 {
-		if ok, err := settings(a); err != nil || !ok {
+	load := true
+	loadCatalog := func(scanCtx context.Context) {
+		if load {
+			scan(scanCtx, a)
+			load = false
+		}
+	}
+	if a.First && variant == "doctor-minimal" {
+		loadCatalog(ctx)
+	}
+	if a.First && (load || len(a.Entries) > 0) {
+		if ok, err := selectChecks(a, func() { loadCatalog(ctx) }); err != nil || !ok {
 			return err
 		}
 	}
 	expanded := make(map[string]bool)
 	note := ""
 	for {
-		r := a.Run(ctx, "")
-		lines := reportLines(r, note)
+		t := a.Style.Text
+		title := strings.ToUpper(a.System.OS) + " / " + a.System.Arch + "   " + a.System.Distro
+		menu := options(t("repeat"), t("install"), t("settings"), t("git"), t("maintenance"), t("monitor"), t("exit"))
+		menu[1].Recommendations = true
+		source := func(ctx context.Context, requests <-chan string, send func(ui.Frame)) {
+			loadCatalog(ctx)
+			a.Dashboard(ctx, requests, func(report app.Report) {
+				send(reportFrame(a, report, note))
+			})
+		}
+		selected, err := ui.LiveReport(ctx, a.Style, title, menu, expanded, source, func(ctx context.Context) string {
+			if a.Settings.Startup == "manual" {
+				return ""
+			}
+			return cacheEstimate(ctx, a)
+		})
 		note = ""
-		selected, err := ui.ChooseReport(strings.ToUpper(a.System.OS)+" / "+a.System.Arch+"   "+a.System.Distro, lines, options("Повторить диагностику", "Рекомендации и установка", "Настройки проверок", "Добавить модули из Git", "Обновление и очистка", "Выйти"), expanded)
 		if err != nil || selected == nil {
 			return err
 		}
-		switch selected[0] {
-		case 1:
-			err = recommend(ctx, a, r)
+		switch selected.Action {
 		case 2:
-			_, err = settings(a)
+			err = settings(a)
 		case 3:
-			raw := ask("URL репозитория Git")
+			raw := ask(t("git.url"))
 			if raw != "" {
 				err = installGit(ctx, a, raw)
 			}
@@ -107,10 +139,70 @@ func dashboard(ctx context.Context, a *app.App) error {
 				scan(ctx, a)
 			}
 		case 5:
+			err = monitor(ctx, a, false)
+		case 6:
 			return nil
 		}
 		if err != nil {
 			note = err.Error()
 		}
 	}
+}
+
+func monitor(ctx context.Context, a *app.App, load bool) error {
+	return ui.LiveMonitor(ctx, a.Style, monitorSource(a, load))
+}
+
+func monitorSource(a *app.App, load bool) ui.Source {
+	return func(ctx context.Context, requests <-chan string, send func(ui.Frame)) {
+		if load {
+			scan(ctx, a)
+		}
+		schedule := a.Schedule(app.Report{}, time.Now())
+		frame := func(r app.Report, done bool) ui.Frame {
+			f := reportFrame(a, r, "")
+			for i := range f.Rows {
+				f.Rows[i].Interval = schedule.Interval(f.Rows[i].ID)
+			}
+			f.Done = done
+			return f
+		}
+		show := func(r app.Report) { send(frame(r, false)) }
+		initial := a.Stream(ctx, show)
+		schedule = a.Schedule(initial, time.Now())
+		send(frame(initial, true))
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case req := <-requests:
+				var r app.Report
+				var changed bool
+				if id, ok := strings.CutPrefix(req, "check:"); ok {
+					r, changed = schedule.RefreshOne(ctx, time.Now(), id)
+				} else {
+					r, changed = schedule.RefreshProgress(ctx, time.Now(), req == "manual", show)
+				}
+				if changed {
+					send(frame(r, true))
+				} else {
+					send(ui.Frame{Done: true})
+				}
+			}
+		}
+	}
+}
+
+// Для сводки используем только предварительную оценку с ограничением времени.
+func cacheEstimate(ctx context.Context, a *app.App) string {
+	if a.Manager.Distro != "arch" || !a.Manager.Available("paccache") {
+		return ""
+	}
+	ctx, cancel := context.WithTimeout(ctx, time.Second)
+	defer cancel()
+	p, err := prepare(ctx, a, request{Action: "clean", Target: "summary"})
+	if err != nil || p.Cleanup == nil {
+		return ""
+	}
+	return p.Cleanup.Total.Volume(a.Style)
 }

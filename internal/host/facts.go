@@ -9,16 +9,16 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
-	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	p "github.com/Hecatoncheir/doctor/sdk/protocol"
 )
 
 type System struct {
-	OS, Arch, Distro string
-	NVMe             bool
+	OS, Arch, Distro  string
+	NVMe, SATA, Btrfs bool
 }
 
 func Detect() System {
@@ -32,6 +32,9 @@ func Detect() System {
 		}
 		devices, _ := filepath.Glob("/sys/class/nvme/nvme*")
 		s.NVMe = len(devices) > 0
+		s.SATA = len(ataDevices("/sys/block")) > 0
+		dirs, _ := btrfsMounts()
+		s.Btrfs = len(dirs) > 0
 	}
 	return s
 }
@@ -40,22 +43,62 @@ func (s System) Applies(m p.Manifest) bool {
 	if len(m.Platforms) > 0 && !slices.Contains(m.Platforms, s.OS) && !(s.Distro != "" && slices.Contains(m.Platforms, s.Distro)) {
 		return false
 	}
+	if !s.Btrfs && (slices.Contains(m.Requires, "storage.btrfs") || slices.Contains(m.Requires, "storage.snapshots")) {
+		return false
+	}
+	if !s.SATA && slices.Contains(m.Requires, "storage.smart") {
+		return false
+	}
 	return s.NVMe || (!slices.Contains(m.Requires, "storage.nvme") && !slices.Contains(m.Requires, "storage.nvme.smart"))
 }
 
 func Known(name string) bool {
 	switch name {
-	case "storage.space", "system.memory", "system.failed", "storage.nvme", "packages.arch", "hardware.temperatures", "hardware.sensors", "storage.nvme.smart":
+	case "memory.swap", "memory.zram", "memory.oom", "memory.ecc", "memory.modules", "memory.growth":
+		return true
+	case "storage.deleted", "storage.large", "storage.btrfs", "storage.snapshots", "storage.fstab", "storage.errors", "storage.smart", "storage.trim", "storage.mounts", "storage.io",
+		"gpu.devices", "gpu.telemetry", "gpu.processes",
+		"graphics.events", "graphics.displays", "graphics.session", "graphics.opengl", "graphics.vulkan":
+		return true
+	case "cpu.frequency", "cpu.governor", "cpu.microcode", "cpu.throttling", "system.processes", "cpu.usage", "cpu.load", "system.pressure", "storage.space", "system.memory", "system.failed", "storage.nvme", "packages.arch", "hardware.temperatures", "hardware.sensors", "storage.nvme.smart":
 		return true
 	}
 	return false
 }
 
-func (s System) Input(ctx context.Context, m p.Manifest) (p.Input, error) {
+// Sample разделяется между параллельными проверками одного отчёта.
+type Sample struct {
+	mounts                                               []p.Mount
+	mountErr                                             error
+	mountOnce, gpuOnce, journalOnce, memOnce, growthOnce sync.Once
+	growth                                               p.Growth
+	growthErr                                            error
+	System
+	gpus    *gpuSnapshot
+	journal *kernelEvents
+	History *RSSHistory
+	mem     map[string]uint64
+}
+
+// Фоновый обход нельзя разрешить, просто объявив дешёвый модуль.
+func ValidateSource(m p.Manifest, name string) error {
+	if !Known(name) {
+		return fmt.Errorf("%s запрашивает неизвестный источник %q", m.ID, name)
+	}
+	if name == "storage.large" && (m.Execution == nil || m.Execution.Cost != "heavy") {
+		return fmt.Errorf("%s требует явного запуска heavy", name)
+	}
+	return nil
+}
+
+func (s *Sample) Input(ctx context.Context, m p.Manifest) (p.Input, error) {
 	input := p.Input{OS: s.OS, Arch: s.Arch, Distro: s.Distro, Facts: map[string]json.RawMessage{}}
 	for _, name := range m.Requires {
 		if _, ok := input.Facts[name]; ok {
 			continue
+		}
+		if err := ValidateSource(m, name); err != nil {
+			return input, err
 		}
 		value, err := s.read(ctx, name)
 		if err != nil {
@@ -70,7 +113,7 @@ func (s System) Input(ctx context.Context, m p.Manifest) (p.Input, error) {
 	return input, nil
 }
 
-func (s System) read(ctx context.Context, name string) (any, error) {
+func (s *Sample) read(ctx context.Context, name string) (any, error) {
 	if name == "storage.space" {
 		return space()
 	}
@@ -78,8 +121,91 @@ func (s System) read(ctx context.Context, name string) (any, error) {
 		return nil, fmt.Errorf("для этой ОС нет источника данных")
 	}
 	switch name {
-	case "system.memory":
-		return memory()
+	case "storage.deleted":
+		return deletedFiles(ctx)
+	case "storage.large":
+		return largeDirs(ctx)
+	case "storage.btrfs":
+		return btrfsReport(ctx, readBtrfs)
+	case "storage.snapshots":
+		return btrfsReport(ctx, readSnapshots)
+	case "storage.smart":
+		return ataHealth(ctx), nil
+	case "storage.trim":
+		return trimStatus(ctx)
+	case "storage.mounts":
+		s.mountOnce.Do(func() { s.mounts, s.mountErr = localMounts() })
+		return s.mounts, s.mountErr
+	case "storage.io":
+		return diskSample(ctx)
+	case "gpu.devices", "gpu.telemetry", "gpu.processes":
+		s.gpuOnce.Do(func() {
+			if s.gpus == nil {
+				s.gpus = collectGPUs(ctx, "/sys/bus/pci/devices")
+			}
+		})
+		switch name {
+		case "gpu.devices":
+			return s.gpus.devices, nil
+		case "gpu.processes":
+			return s.gpus.processes, nil
+		default:
+			return s.gpus.readings, nil
+		}
+	case "graphics.events", "storage.errors", "memory.oom":
+		s.journalOnce.Do(func() { s.journal = readEvents(ctx) })
+		if name == "memory.oom" {
+			return p.OOM{Kills: vmCounters()["oom_kill"], Recent: s.journal.oom}, nil
+		}
+		if name == "storage.errors" {
+			return s.journal.storage, nil
+		}
+		return s.journal.graphics, nil
+	case "storage.fstab":
+		return fstab()
+	case "graphics.session":
+		return sessionType(), nil
+	case "graphics.displays":
+		return displays(ctx), nil
+	case "graphics.opengl":
+		out, err := run(ctx, "glxinfo", "-B")
+		return fieldValues(string(out), "OpenGL renderer string:"), err
+	case "graphics.vulkan":
+		return vulkan(ctx), nil
+	case "cpu.frequency":
+		return frequencies(), nil
+	case "cpu.governor":
+		return cpuValues("cpufreq/policy[0-9]*", "scaling_governor"), nil
+	case "cpu.microcode":
+		return cpuValues("cpu[0-9]*", "microcode/version"), nil
+	case "cpu.throttling":
+		return cpuValues("cpu[0-9]*", "thermal_throttle/core_throttle_count"), nil
+	case "system.processes":
+		return processes(ctx)
+	case "cpu.usage":
+		return cpuUsage(ctx)
+	case "cpu.load":
+		return loadAverage()
+	case "system.pressure":
+		return pressure(), nil
+	case "system.memory", "memory.swap":
+		s.memOnce.Do(func() { s.mem = memInfo(sysValue("/proc", "meminfo")) })
+		if name == "memory.swap" {
+			return swap(ctx, s.mem)
+		}
+		return ram(s.mem)
+	case "memory.zram":
+		return zram("/sys/block")
+	case "memory.ecc":
+		return ecc(), nil
+	case "memory.modules":
+		return dimms("/sys/firmware/dmi/entries")
+	case "memory.growth":
+		if s.History == nil {
+			return p.Growth{Processes: []p.RSSSeries{}}, nil
+		}
+		s.growthOnce.Do(func() { s.growth, s.growthErr = s.History.measure(ctx) })
+		return s.growth, s.growthErr
 	case "system.failed":
 		return services(ctx)
 	case "hardware.temperatures", "hardware.sensors":
@@ -95,28 +221,6 @@ func (s System) read(ctx context.Context, name string) (any, error) {
 		}
 	}
 	return nil, fmt.Errorf("источник недоступен")
-}
-
-func memory() (any, error) {
-	data, err := os.ReadFile("/proc/meminfo")
-	if err != nil {
-		return nil, err
-	}
-	var c p.Capacity
-	for line := range strings.Lines(string(data)) {
-		f := strings.Fields(line)
-		if len(f) < 2 {
-			continue
-		}
-		n, _ := strconv.ParseUint(f[1], 10, 64)
-		switch f[0] {
-		case "MemTotal:":
-			c.Total = n * 1024
-		case "MemAvailable:":
-			c.Available = n * 1024
-		}
-	}
-	return c, nil
 }
 
 func run(ctx context.Context, name string, args ...string) ([]byte, error) {

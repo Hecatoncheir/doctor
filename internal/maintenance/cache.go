@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/Hecatoncheir/doctor/internal/presentation"
 )
 
 // CacheSize учитывает размер файлов подписей, но считает только архивы.
@@ -20,14 +22,19 @@ type Cleanup struct {
 	Sources map[string]CacheSize `json:"sources"`
 }
 
-func (size CacheSize) String() string {
-	if size.Bytes < 1<<20 {
-		return fmt.Sprintf("архивов %d · %d байт", size.Archives, size.Bytes)
+func (size CacheSize) Volume(style presentation.Style) string {
+	switch {
+	case size.Bytes < 1<<20:
+		return fmt.Sprintf("%d %s", size.Bytes, style.Text("bytes"))
+	case size.Bytes < 1<<30:
+		return fmt.Sprintf("%.2f %s", float64(size.Bytes)/(1<<20), style.Text("mib"))
+	default:
+		return fmt.Sprintf("%.2f %s", float64(size.Bytes)/(1<<30), style.Text("gib"))
 	}
-	if size.Bytes < 1<<30 {
-		return fmt.Sprintf("архивов %d · %.2f МиБ", size.Archives, float64(size.Bytes)/(1<<20))
-	}
-	return fmt.Sprintf("архивов %d · %.2f ГиБ", size.Archives, float64(size.Bytes)/(1<<30))
+}
+
+func (size CacheSize) describe(style presentation.Style) string {
+	return fmt.Sprintf("%s %d · %s", style.Text("archive.count"), size.Archives, size.Volume(style))
 }
 
 func cacheArgs(scope string) ([]string, error) {
@@ -85,9 +92,9 @@ func (s System) summary(ctx context.Context) (Plan, error) {
 		c.Sources[name] = size
 		c.Total.Archives += size.Archives
 		c.Total.Bytes += size.Bytes
-		p.Details = append(p.Details, name+" · "+size.String())
+		p.Details = append(p.Details, name+" · "+size.describe(s.Style))
 	}
-	p.Title = "Оценка очистки кешей · " + c.Total.String()
+	p.Title = s.Style.Text("cache.summary") + " · " + c.Total.describe(s.Style)
 	return p, nil
 }
 

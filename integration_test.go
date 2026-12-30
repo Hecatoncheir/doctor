@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/Hecatoncheir/doctor/internal/app"
@@ -169,8 +170,75 @@ func TestRecommendation(t *testing.T) {
 	if len(r.Results) != 1 || r.Results[0].Status != "SKIP" || len(r.Recommendations) != 1 || r.Recommendations[0].Packages["arch"] != "nvme-cli" {
 		t.Fatal(r)
 	}
+	a.System.SATA = true
+	r = a.Run(t.Context(), "storage.smart")
+	if len(r.Recommendations) != 1 || r.Recommendations[0].Packages["arch"] != "smartmontools" {
+		t.Fatal(r)
+	}
+	a.System.SATA = false
+	if len(a.Run(t.Context(), "storage.smart").Recommendations) != 0 {
+		t.Fatal("предложен smartctl без SATA")
+	}
 	a.System.NVMe = false
 	if len(a.Run(t.Context(), "storage.nvme").Recommendations) != 0 {
 		t.Fatal("предложен инструмент без устройства")
+	}
+}
+
+func TestLanguageAndSettings(t *testing.T) {
+	a := newTestApp(t)
+	if err := os.MkdirAll(a.Directory, 0700); err != nil {
+		t.Fatal(err)
+	}
+	buildExample(t, a.Directory, "sdk")
+	a.Catalog.Directory(t.Context(), a.Directory)
+	if err := a.Read(); err != nil {
+		t.Fatal(err)
+	}
+	apply := func(target string, names ...string) {
+		t.Helper()
+		p, err := settingsPlan(a, request{Target: target, Names: names})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := p.Apply(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	apply("all")
+	apply("theme", "gruvbox")
+	apply("language", "en")
+	if !a.Settings.All {
+		t.Fatal(a.Settings)
+	}
+	r := a.Run(t.Context(), "")
+	if len(r.Results) != 1 || r.Results[0].Name != "Build reserve" || !strings.Contains(r.Results[0].Message, "build") {
+		t.Fatal(r)
+	}
+	apply("custom", "storage.reserve")
+	a.Settings = app.Settings{}
+	if err := a.Read(); err != nil {
+		t.Fatal(err)
+	}
+	if a.Settings.Theme != "gruvbox" || a.Settings.Language != "en" || !a.Settings.Selected["storage.reserve"] {
+		t.Fatal(a.Settings)
+	}
+	for _, id := range []string{"", "../ru", "absent"} {
+		if _, err := settingsPlan(a, request{Target: "language", Names: []string{id}}); err == nil {
+			t.Fatal(id)
+		}
+	}
+	dir := filepath.Join(filepath.Dir(a.Config), "languages")
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "demo.json"), []byte(`{"id":"demo","name":"Demo","messages":{"theme":"Test"},"modules":{"storage.reserve":{"name":"Custom","ok":"Override","low":"Override"}}}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	a.ReloadStyle()
+	apply("language", "demo")
+	r = a.Run(t.Context(), "")
+	if len(r.Results) != 1 || r.Results[0].Name != "Custom" || r.Results[0].Message != "Override" {
+		t.Fatal(r)
 	}
 }

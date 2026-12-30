@@ -55,3 +55,42 @@ func TestDetails(t *testing.T) {
 		t.Fatal("проверка деталей WASM")
 	}
 }
+
+func TestTranslations(t *testing.T) {
+	m := p.Manifest{API: 1, ID: "storage.x", Version: "1", Name: "Тест", Translations: p.Translations{"en": {"name": "Test", "key": "\x1b[2J"}}}
+	if validate(m) == nil {
+		t.Fatal("не отклонён управляющий символ")
+	}
+	m.Translations["en"]["key"] = "Test"
+	if err := validate(m); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestPolicyAndMetrics(t *testing.T) {
+	for _, m := range []p.Manifest{
+		{Profiles: []string{"a", "a"}}, {Category: "../x"}, {Execution: &p.Execution{Cost: "unknown"}},
+		{Monitoring: &p.Monitoring{Supported: true, Interval: 3601}},
+		{Monitoring: &p.Monitoring{Supported: false, Interval: 1}},
+		{Monitoring: &p.Monitoring{Supported: true, Interval: 5}, Execution: &p.Execution{Cost: "periodic"}},
+		{Monitoring: &p.Monitoring{Supported: true, Interval: 5}, Execution: &p.Execution{Cost: "heavy"}},
+	} {
+		if validatePolicy(m) == nil {
+			t.Fatal(m)
+		}
+	}
+	v := p.Metric{Key: "cpu.1", Kind: "gauge", Value: 10, Label: "CPU 1"}
+	if !validMetrics([]p.Metric{v}) || validMetrics([]p.Metric{v, v}) {
+		t.Fatal(v)
+	}
+	maxValue := 9.0
+	v.Max = &maxValue
+	if validMetrics([]p.Metric{v}) {
+		t.Fatal("отсутствует min")
+	}
+	minValue := 0.0
+	v.Min = &minValue
+	if validMetrics([]p.Metric{v}) {
+		t.Fatal("переполнение шкалы")
+	}
+}

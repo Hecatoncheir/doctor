@@ -83,7 +83,7 @@ func terminalCommand(ctx context.Context, interactive bool, program string, args
 }
 
 type query struct {
-	Target string `json:"target,omitempty" jsonschema:"Категория, ID, all или пустая строка для выбранного набора"`
+	Target string `json:"target,omitempty" jsonschema:"Категория, ID, @профиль, all или пустая строка для выбранного набора"`
 }
 
 func newServer() *mcp.Server {
@@ -96,7 +96,9 @@ func newServer() *mcp.Server {
 				return nil, nil, err
 			}
 			defer a.Engine.Close(ctx)
-			return nil, map[string]any{"version": version, "variant": variant, "settings": a.Settings, "modules": listRows(a), "errors": a.Errors}, nil
+			s := a.Settings
+			s.Startup = s.StartupMode()
+			return nil, map[string]any{"version": version, "variant": variant, "settings": s, "appearance": preferences(a), "profiles": a.Profiles(), "modules": listRows(a), "errors": a.Errors}, nil
 		})
 	mcp.AddTool(srv, &mcp.Tool{Name: "doctor_check", Description: "Запустить диагностику и получить рекомендации по установке программ."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, q query) (*mcp.CallToolResult, any, error) {

@@ -1,0 +1,60 @@
+package host
+
+import (
+	"context"
+	"regexp"
+	"strings"
+
+	p "github.com/Hecatoncheir/doctor/sdk/protocol"
+)
+
+// Модули получают только сводные счётчики из одной выборки, без строк журнала.
+type kernelEvents struct {
+	oom      *int
+	graphics *p.GraphicsEvents
+	storage  map[string]int
+}
+
+func readEvents(ctx context.Context) *kernelEvents {
+	data, err := run(ctx, "journalctl", "-k", "-b", "--no-pager", "-q", "-o", "cat", "-n", "5000")
+	if err != nil || len(data) == 0 {
+		return &kernelEvents{}
+	}
+	log := string(data)
+	return &kernelEvents{oom: new(oomMessages(log)), graphics: parseGraphicsEvents(log), storage: storageErrors(log)}
+}
+
+var diskPatterns = []struct {
+	key string
+	re  *regexp.Regexp
+}{
+	{"filesystem", regexp.MustCompile(`(ext[234]-fs (error|warning)|xfs \([^)]+\): .*(corrupt|i/o error|shut down)|btrfs (error|critical)|f2fs-fs .*corrupt|remounting filesystem read-only)`)},
+	{"io", regexp.MustCompile(`(i/o error,? (on )?(dev|device) |blk_update_request: .*error|critical medium error|uncorrectable error .*dev )`)},
+	{"nvme", regexp.MustCompile(`nvme[0-9]+: .*(i/o .*timeout|controller is down|controller not ready|resetting controller|device not ready)`)},
+	{"ata", regexp.MustCompile(`ata[0-9]+(\.[0-9]+)?: (failed command:|hard resetting link|exception emask|error:)`)},
+}
+
+func storageErrors(log string) map[string]int {
+	out := map[string]int{}
+	for line := range strings.Lines(log) {
+		text := strings.ToLower(line)
+		for _, p := range diskPatterns {
+			if p.re.MatchString(text) {
+				out[p.key]++
+				break
+			}
+		}
+	}
+	return out
+}
+
+func oomMessages(log string) int {
+	n := 0
+	for line := range strings.Lines(log) {
+		text := strings.ToLower(line)
+		if strings.Contains(text, "out of memory: killed process ") || strings.Contains(text, "out of memory: kill process ") {
+			n++
+		}
+	}
+	return n
+}

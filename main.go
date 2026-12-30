@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"time"
 
 	"github.com/Hecatoncheir/doctor/internal/app"
 	"github.com/Hecatoncheir/doctor/internal/catalog"
@@ -16,28 +17,16 @@ import (
 	"github.com/Hecatoncheir/doctor/internal/wasm"
 )
 
-const help = `Doctor · диагностика компьютера
-
-  doctor                         Открыть терминальный интерфейс
-  doctor settings                Выбрать набор проверок
-  doctor list [--json]           Показать обнаруженные модули
-  doctor check [цель] [--json]   Проверить активный набор, группу или ID
-  doctor all                     Выполнить все применимые проверки
-  doctor storage                 Проверить накопители
-  doctor recommendations         Показать и выбрать недостающие программы
-  doctor install <программа>     Найти и предложить зависимость
-  doctor install <URL>           Установить модули из Git
-
-  doctor track <URL> <ID>        Связать старую установку WASM с источником
-  doctor version                 Версия и вариант программы
-  doctor mcp                     Сервер MCP через stdio
-  doctor updates [цель]          Проверить system, managers, self, modules, flatpak или flatpak-system
-  doctor update [цель] [ID]      Показать план и запросить подтверждение
-  doctor self-update [--check]   Обновить сам Doctor или проверить версию
-  doctor clean [цель] [имена]    summary (по умолчанию), cache, yay, orphans, flatpak или flatpak-system
-  --dry-run или --json           Только просмотр для update и clean
-
-DOCTOR_CHECKS задаёт единственный внешний каталог модулей.`
+func printHelp() {
+	t := baseApp().Style.Text
+	for _, key := range []string{"title", "", "tui", "settings", "monitor", "profiles", "list", "check", "all", "storage", "recommendations", "install", "git", "", "track", "version", "mcp", "updates", "update", "self", "clean", "dry", "", "directory"} {
+		if key == "" {
+			fmt.Println()
+			continue
+		}
+		fmt.Println(t("help." + key))
+	}
+}
 
 func main() {
 	code, err := run(context.Background(), os.Args[1:])
@@ -50,10 +39,23 @@ func main() {
 
 func baseApp() *app.App {
 	system := host.Detect()
-	return &app.App{System: system, Manager: packages.New(system.Distro)}
+	a := &app.App{System: system, Manager: packages.New(system.Distro)}
+	if dir, err := os.UserConfigDir(); err == nil {
+		a.Config = filepath.Join(dir, "doctor", "config.json")
+		_ = a.Read()
+	}
+	return a
 }
 
 func openApp(ctx context.Context) (*app.App, error) {
+	a, err := newApp(ctx)
+	if err == nil {
+		scan(ctx, a)
+	}
+	return a, err
+}
+
+func newApp(ctx context.Context) (*app.App, error) {
 	dir, err := os.UserConfigDir()
 	if err != nil {
 		return nil, err
@@ -74,7 +76,6 @@ func openApp(ctx context.Context) (*app.App, error) {
 		engine.Close(ctx)
 		return nil, err
 	}
-	scan(ctx, a)
 	return a, nil
 }
 
@@ -97,7 +98,7 @@ func scan(ctx context.Context, a *app.App) {
 
 func run(ctx context.Context, args []string) (int, error) {
 	if len(args) > 0 && (args[0] == "--help" || args[0] == "help" || args[0] == "-h") {
-		fmt.Println(help)
+		printHelp()
 		return 0, nil
 	}
 	asJSON := slices.Contains(args, "--json")
@@ -123,7 +124,7 @@ func run(ctx context.Context, args []string) (int, error) {
 		if err != nil {
 			return 2, err
 		}
-		return 0, showPlan(ctx, p, asJSON, asJSON)
+		return 0, showPlan(ctx, p, asJSON, asJSON, a.Style)
 	case "mcp":
 		if len(args) != 1 || asJSON {
 			return 2, fmt.Errorf("используйте doctor mcp")
@@ -141,10 +142,10 @@ func run(ctx context.Context, args []string) (int, error) {
 	if len(args) > 2 || (len(args) == 2 && args[0] != "install" && args[0] != "check") {
 		return 2, fmt.Errorf("проверьте аргументы с помощью doctor --help")
 	}
-	if asJSON && slices.Contains([]string{"install", "tui", "settings"}, args[0]) {
+	if asJSON && slices.Contains([]string{"install", "tui", "settings", "monitor"}, args[0]) {
 		return 2, fmt.Errorf("эта команда не поддерживает --json")
 	}
-	a, err := openApp(ctx)
+	a, err := newApp(ctx)
 	if err != nil {
 		return 2, err
 	}
@@ -152,9 +153,22 @@ func run(ctx context.Context, args []string) (int, error) {
 	switch args[0] {
 	case "tui":
 		return 0, dashboard(ctx, a)
+	case "monitor":
+		return 0, monitor(ctx, a, true)
+	}
+	scan(ctx, a)
+	switch args[0] {
 	case "settings":
-		_, err := settings(a)
-		return 0, err
+		return 0, settings(a)
+	case "profiles":
+		profiles := a.Profiles()
+		if asJSON {
+			return 0, json.NewEncoder(os.Stdout).Encode(profiles)
+		}
+		for _, v := range profiles {
+			fmt.Printf("%-18s %s · %d\n", v.ID, v.Name, len(v.Checks))
+		}
+		return 0, nil
 	case "list":
 		return list(a, asJSON)
 	case "install":
@@ -168,13 +182,18 @@ func run(ctx context.Context, args []string) (int, error) {
 			return r.Code(), json.NewEncoder(os.Stdout).Encode(r)
 		}
 		if !ui.Interactive() || len(r.Recommendations) == 0 {
-			printReport(r)
+			printReport(a, r)
 			return r.Code(), nil
 		}
-		if err := recommend(ctx, a, r); err != nil {
+		ids, err := recommendationInstaller(a, r)(ctx, "", nil)
+		if err != nil {
 			return 2, err
 		}
-		printReport(a.Run(ctx, ""))
+		schedule := a.Schedule(r, time.Now())
+		for _, id := range ids {
+			r, _ = schedule.RefreshOne(ctx, time.Now(), id)
+		}
+		printReport(a, r)
 		return 0, nil
 	}
 	filter := args[0]
@@ -188,7 +207,7 @@ func run(ctx context.Context, args []string) (int, error) {
 	if asJSON {
 		return r.Code(), json.NewEncoder(os.Stdout).Encode(r)
 	}
-	printReport(r)
+	printReport(a, r)
 	return r.Code(), nil
 }
 
@@ -221,26 +240,29 @@ func list(a *app.App, asJSON bool) (int, error) {
 		} else if !it.Enabled {
 			mark = "○"
 		}
-		fmt.Printf("%s %-24s %s · %s · %s\n", mark, it.ID, it.Name, it.Version, ui.Clean(it.Source))
+		fmt.Printf("%s %-24s %s · %s · %s\n", mark, it.ID, a.Name(it.Entry), it.Version, ui.Clean(it.Source))
 	}
 	for _, err := range a.Errors {
 		fmt.Fprintln(os.Stderr, ui.Clean(err))
 	}
 	if len(rows) == 0 {
-		fmt.Println("Нет модулей. Добавьте .wasm в", a.Directory)
+		fmt.Println(a.Style.Text("list.empty"), a.Directory)
 	}
 	return code, nil
 }
 
-func printReport(r app.Report) {
+func printReport(a *app.App, r app.Report) {
 	for _, it := range r.Results {
 		fmt.Printf("%-9s %-22s %s\n", it.Status, it.ID, ui.Clean(it.Message))
+		for _, v := range it.Metrics {
+			fmt.Printf("   %s %.2f %s\n", v.Label, v.Value, v.Unit)
+		}
 		for _, line := range it.Details {
 			fmt.Println("  ", ui.Clean(line))
 		}
 	}
 	if len(r.Recommendations) > 0 {
-		fmt.Println("\nРекомендовано к установке")
+		fmt.Println("\n" + a.Style.Text("suggested"))
 		for _, t := range r.Recommendations {
 			fmt.Printf("  %s · %s  (doctor install %s)\n", t.Binary, t.Description, t.Binary)
 		}

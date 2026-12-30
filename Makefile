@@ -4,11 +4,16 @@ MODULES := $(patsubst modules/%,builtin/%.wasm,$(wildcard modules/*))
 SDK_SOURCES := sdk/go.mod $(wildcard sdk/*.go sdk/protocol/*.go)
 
 .PHONY: build minimal modules test test-sdk vet clean
-build: modules
+build: builtin/official.wasm
 	go build -trimpath -ldflags="$(LDFLAGS)" -o doctor .
 minimal:
 	go build -trimpath -ldflags="$(LDFLAGS)" -tags minimal -o doctor-minimal .
-modules: $(MODULES)
+modules: $(MODULES) builtin/official.wasm
+builtin/official.wasm: $(wildcard modules/*/*.go internal/gpucheck/*.go internal/mountcheck/*.go internal/cmd/bundle/*.go) $(SDK_SOURCES) go.mod
+	@mkdir -p builtin
+	GOOS=$(shell go env GOHOSTOS) GOARCH=$(shell go env GOHOSTARCH) go run ./internal/cmd/bundle
+$(filter builtin/gpu-%,$(MODULES)): $(wildcard internal/gpucheck/*.go)
+builtin/storage-mounts.wasm builtin/storage-inodes.wasm: $(wildcard internal/mountcheck/*.go)
 builtin/%.wasm: modules/%/*.go $(SDK_SOURCES) go.mod
 	@mkdir -p builtin
 	GOOS=wasip1 GOARCH=wasm go build -trimpath -ldflags="-s -w" -o $@ ./modules/$*

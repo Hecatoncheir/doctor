@@ -9,30 +9,72 @@ import (
 	p "github.com/Hecatoncheir/doctor/sdk/protocol"
 )
 
+type Monitoring = p.Monitoring
+type Execution = p.Execution
+type Metric = p.Metric
+type FstabEntry = p.FstabEntry
+type BtrfsHealth = p.BtrfsHealth
+type Snapshots = p.Snapshots
+type ATAHealth = p.ATAHealth
+type TrimVolume = p.TrimVolume
+type Trim = p.Trim
+type Mount = p.Mount
+type DiskUsage = p.DiskUsage
+type DiskItem = p.DiskItem
+type DiskSample = p.DiskSample
+type DiskCounters = p.DiskCounters
+type GPU = p.GPU
+type GPUReading = p.GPUReading
+type VRAMProcess = p.VRAMProcess
+type GraphicsEvents = p.GraphicsEvents
+type Displays = p.Displays
+type Vulkan = p.Vulkan
+type CPUUsage = p.CPUUsage
+type CPUTime = p.CPUTime
+type CPUFrequency = p.CPUFrequency
+type Processes = p.Processes
+type Process = p.Process
+type Load = p.Load
+type Pressure = p.Pressure
 type Tool = p.Tool
 type Result = p.Result
+type Memory = p.Memory
+type Swap = p.Swap
+type ZRAM = p.ZRAM
+type OOM = p.OOM
+type ECC = p.ECC
+type DIMM = p.DIMM
+type Growth = p.Growth
+type RSSSeries = p.RSSSeries
 type Capacity = p.Capacity
 type ArchPackages = p.ArchPackages
 type Temperature = p.Temperature
 type NVMeHealth = p.NVMeHealth
 type SMART = p.SMART
 type Input = p.Input
+type Translations = p.Translations
 
 // Check описывает проверку. Версия протокола подставляется автоматически.
 type Check struct {
+	Category          string
+	Profiles          []string
+	Monitoring        *Monitoring
+	Execution         *Execution
 	ID, Name, Version string
 	Platforms         []string
 	Recommended       bool
 	Requires          []string
 	Tools             []Tool
+	Translations      Translations
 	Run               func(Input) Result
 }
 
 func (c Check) Manifest() p.Manifest {
 	return p.Manifest{
+		Category: c.Category, Profiles: c.Profiles, Monitoring: c.Monitoring, Execution: c.Execution,
 		API: p.API, ID: c.ID, Name: c.Name, Version: c.Version,
 		Platforms: c.Platforms, Recommended: c.Recommended,
-		Requires: c.Requires, Tools: c.Tools,
+		Requires: c.Requires, Tools: c.Tools, Translations: c.Translations,
 	}
 }
 
@@ -82,4 +124,10 @@ func Register(c Check) {
 	if json.NewEncoder(os.Stdout).Encode(response) != nil {
 		os.Exit(1)
 	}
+}
+
+// Percent создаёт метрику для шкалы от нуля до ста.
+func Percent(key, label string, v float64) Metric {
+	lo, hi := 0., 100.
+	return Metric{Key: key, Label: label, Value: v, Unit: "%", Kind: "gauge", Min: &lo, Max: &hi}
 }

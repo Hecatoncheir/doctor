@@ -24,7 +24,8 @@ type Engine struct{ wazero.Runtime }
 
 type Module struct {
 	p.Manifest
-	code wazero.CompiledModule
+	code  wazero.CompiledModule
+	entry string
 }
 
 func New(ctx context.Context) (*Engine, error) {
@@ -40,17 +41,18 @@ func New(ctx context.Context) (*Engine, error) {
 type output struct {
 	bytes.Buffer
 	overflow bool
+	limit    int
 }
 
 func (o *output) Write(b []byte) (int, error) {
-	if len(b) > maxOutput-o.Len() {
+	if len(b) > max(o.limit, maxOutput)-o.Len() {
 		o.overflow = true
 		return 0, io.ErrShortWrite
 	}
 	return o.Buffer.Write(b)
 }
 
-func (e *Engine) call(ctx context.Context, code wazero.CompiledModule, op string, input any, result any) error {
+func (e *Engine) call(ctx context.Context, code wazero.CompiledModule, entry, op string, input any, result any) error {
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
 	data, err := json.Marshal(input)
@@ -61,7 +63,10 @@ func (e *Engine) call(ctx context.Context, code wazero.CompiledModule, op string
 		return fmt.Errorf("превышен размер входных данных WASM")
 	}
 	var out output
-	cfg := wazero.NewModuleConfig().WithName("").WithArgs("doctor-module", op).WithStdin(bytes.NewReader(data)).WithStdout(&out)
+	if entry == "index" {
+		out.limit = 1 << 20
+	}
+	cfg := wazero.NewModuleConfig().WithName("").WithArgs(entry, op).WithStdin(bytes.NewReader(data)).WithStdout(&out)
 	instance, err := e.InstantiateModule(ctx, code, cfg)
 	if instance != nil {
 		defer instance.Close(ctx)
@@ -92,11 +97,11 @@ func (e *Engine) Load(ctx context.Context, data []byte) (*Module, error) {
 	if err != nil {
 		return nil, err
 	}
-	m := &Module{code: code}
+	m := &Module{code: code, entry: "doctor-module"}
 	if code.ExportedFunctions()["_start"] == nil {
 		err = fmt.Errorf("нет экспорта _start")
 	} else {
-		err = e.call(ctx, code, "describe", nil, &m.Manifest)
+		err = e.call(ctx, code, m.entry, "describe", nil, &m.Manifest)
 	}
 	if err == nil {
 		err = validate(m.Manifest)
@@ -110,6 +115,7 @@ func (e *Engine) Load(ctx context.Context, data []byte) (*Module, error) {
 
 var idPattern = regexp.MustCompile(`^[a-z][a-z0-9_-]*(\.[a-z][a-z0-9_-]*)+$`)
 var toolPattern = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._+@-]{0,95}$`)
+var languagePattern = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9_-]{0,47}$`)
 
 func plain(s string, n int) bool {
 	return strings.TrimSpace(s) != "" && len(s) <= n && strings.IndexFunc(s, func(r rune) bool { return !unicode.IsPrint(r) }) < 0
@@ -119,8 +125,21 @@ func validate(m p.Manifest) error {
 	if m.API != p.API || !idPattern.MatchString(m.ID) || len(m.ID) > 96 || !plain(m.Name, 160) || !plain(m.Version, 32) {
 		return fmt.Errorf("некорректное описание модуля или несовместимый API")
 	}
+	if err := validatePolicy(m); err != nil {
+		return err
+	}
 	if len(m.Tools) > 16 || len(m.Requires) > 16 {
 		return fmt.Errorf("слишком много зависимостей")
+	}
+	for lang, messages := range m.Translations {
+		if !languagePattern.MatchString(lang) {
+			return fmt.Errorf("неверный код языка")
+		}
+		for key, value := range messages {
+			if !plain(key, 96) || !plain(value, 2048) {
+				return fmt.Errorf("неверный перевод модуля")
+			}
+		}
 	}
 	for _, tool := range m.Tools {
 		if !toolPattern.MatchString(tool.Binary) || !plain(tool.Description, 240) {
@@ -137,16 +156,16 @@ func validate(m p.Manifest) error {
 
 func (e *Engine) Check(ctx context.Context, m *Module, input p.Input) p.Result {
 	var r p.Result
-	if err := e.call(ctx, m.code, "check", input, &r); err != nil {
+	if err := e.call(ctx, m.code, m.entry, "check", input, &r); err != nil {
 		return p.Result{Status: "ERROR", Message: err.Error()}
 	}
 	switch r.Status {
 	case "PASS", "INFO", "WARN", "FAIL", "CRITICAL", "UNKNOWN", "SKIP":
-		if plain(r.Message, 2048) && validDetails(r.Details) {
+		if plain(r.Message, 2048) && validDetails(r.Details) && validMetrics(r.Metrics) && (r.UsedPercent == nil || *r.UsedPercent >= 0 && *r.UsedPercent <= 100) {
 			return r
 		}
 	}
-	return p.Result{Status: "ERROR", Message: "Неверный статус или текст результата"}
+	return p.Result{Status: "ERROR", Message: "Неверный статус, текст или метрики результата"}
 }
 
 func validDetails(lines []string) bool {
@@ -156,4 +175,31 @@ func validDetails(lines []string) bool {
 		}
 	}
 	return true
+}
+
+// Bundle применяется только к встроенному образу. Память и ввод каждой проверки
+// по-прежнему изолированы, общим остаётся лишь скомпилированный код.
+func (e *Engine) Bundle(ctx context.Context, data []byte) ([]*Module, error) {
+	code, err := e.CompileModule(ctx, data)
+	if err != nil {
+		return nil, err
+	}
+	var index []struct {
+		Entry    string     `json:"entry"`
+		Manifest p.Manifest `json:"manifest"`
+	}
+	if err = e.call(ctx, code, "index", "describe", nil, &index); err != nil {
+		return nil, err
+	}
+	if len(index) == 0 {
+		return nil, fmt.Errorf("пустой каталог встроенных проверок")
+	}
+	modules := make([]*Module, 0, len(index))
+	for _, item := range index {
+		if err := validate(item.Manifest); err != nil {
+			return nil, fmt.Errorf("%s: %w", item.Entry, err)
+		}
+		modules = append(modules, &Module{Manifest: item.Manifest, code: code, entry: item.Entry})
+	}
+	return modules, nil
 }

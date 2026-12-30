@@ -1,0 +1,8 @@
+{
+  "en": {
+    "name": "Build reserve",
+    "missing": "Disk data unavailable",
+    "low": "The build needs 20 GiB",
+    "ok": "Enough disk space for the build"
+  }
+}

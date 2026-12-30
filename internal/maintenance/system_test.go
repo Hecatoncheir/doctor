@@ -20,7 +20,7 @@ func mockSystem(t *testing.T, outputs map[string]string) (System, *string) {
 		called = name + " " + strings.Join(args, " ")
 		return nil
 	}
-	return System{m, func(_ context.Context, name string, args ...string) (string, error) {
+	return System{Manager: m, Read: func(_ context.Context, name string, args ...string) (string, error) {
 		if name == "pacman" && args[0] == "-Q" {
 			return args[1] + " 1", nil
 		}

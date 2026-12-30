@@ -9,10 +9,18 @@ import (
 
 func main() {
 	sdk.Register(sdk.Check{
+		Category: "system", Profiles: []string{"system"},
+		Monitoring: &sdk.Monitoring{Supported: true, Interval: 60}, Execution: &sdk.Execution{Cost: "light"},
+		Translations: sdk.Translations{"en": {
+			"name":  "System services",
+			"empty": "No systemd data",
+			"ok":    "No failed services",
+			"fail":  "Failed services \u00b7 {0} \u00b7 {1}",
+		}},
 		Run:         check,
 		ID:          "system.services",
 		Name:        "Системные службы",
-		Version:     "1.0.0",
+		Version:     "1.1.0",
 		Recommended: true,
 		Platforms:   []string{"linux"},
 		Requires:    []string{"system.failed"},
@@ -22,10 +30,10 @@ func main() {
 func check(in sdk.Input) sdk.Result {
 	names, err := sdk.Fact[[]string](in, "system.failed")
 	if err != nil {
-		return sdk.Unknown("Нет данных systemd")
+		return sdk.Unknown(in.Text("empty", "Нет данных systemd"))
 	}
 	if len(names) == 0 {
-		return sdk.Pass("Служб в состоянии failed нет")
+		return sdk.Pass(in.Text("ok", "Служб в состоянии failed нет"))
 	}
-	return sdk.Fail(fmt.Sprintf("С ошибками — %d. %s", len(names), strings.Join(names[:min(len(names), 5)], ", ")))
+	return sdk.Fail(in.Text("fail", "С ошибками — {0}. {1}", fmt.Sprint(len(names)), strings.Join(names[:min(len(names), 5)], ", ")))
 }

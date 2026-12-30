@@ -105,11 +105,26 @@ func nvmeHealth(ctx context.Context) ([]p.NVMeHealth, error) {
 		if !controllerName.MatchString(name) {
 			continue
 		}
-		entry := p.NVMeHealth{Controller: name, Model: sysValue(filepath.Join(controllers, name), "model")}
+		entry := nvmeController(filepath.Join(controllers, name))
 		entry.SMART, entry.Error = readSMART(ctx, "/dev/"+name)
 		result = append(result, entry)
 	}
 	return result, nil
+}
+
+func nvmeController(dir string) p.NVMeHealth {
+	d := p.NVMeHealth{Controller: filepath.Base(dir), Model: sysValue(dir, "model"), State: sysValue(dir, "state")}
+	sensors, _ := filepath.Glob(filepath.Join(dir, "hwmon*"))
+	for _, path := range sensors {
+		if sysValue(path, "name") != "nvme" {
+			continue
+		}
+		d.Temperature = scaled(path, "temp1_input", 1000)
+		d.Max = scaled(path, "temp1_max", 1000)
+		d.Critical = scaled(path, "temp1_crit", 1000)
+		break
+	}
+	return d
 }
 
 func readSMART(ctx context.Context, path string) (*p.SMART, string) {

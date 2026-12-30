@@ -59,8 +59,38 @@ func TestMCP(t *testing.T) {
 	}
 	p := call("doctor_plan", map[string]any{"action": "settings", "target": "all"})
 	call("doctor_apply", map[string]any{"token": p["token"], "confirm": true})
+	for k, v := range map[string]string{"theme": "gruvbox", "language": "en"} {
+		p = call("doctor_plan", map[string]any{"action": "settings", "target": k, "names": []string{v}})
+		call("doctor_apply", map[string]any{"token": p["token"], "confirm": true})
+	}
 	list := call("doctor_list", map[string]any{})
-	if list["settings"].(map[string]any)["all"] != true {
+	appearance := list["appearance"].(map[string]any)
+	if appearance["theme"] != "gruvbox" || appearance["language"] != "en" {
+		t.Fatal(appearance)
+	}
+	if list["settings"].(map[string]any)["all"] != true || list["settings"].(map[string]any)["startup"] != "quick" {
 		t.Fatal(list)
+	}
+
+	p = call("doctor_plan", map[string]any{"action": "settings", "target": "startup", "names": []string{"custom", "system.memory"}})
+	call("doctor_apply", map[string]any{"token": p["token"], "confirm": true})
+	list = call("doctor_list", map[string]any{})
+	got := list["settings"].(map[string]any)
+	if got["startup"] != "custom" || got["auto"].([]any)[0] != "system.memory" {
+		t.Fatal(got)
+	}
+	if len(list["profiles"].([]any)) < 11 {
+		t.Fatal("неполный список профилей")
+	}
+	p = call("doctor_plan", map[string]any{"action": "settings", "target": "profiles", "names": []string{"performance", "storage"}})
+	call("doctor_apply", map[string]any{"token": p["token"], "confirm": true})
+	list = call("doctor_list", map[string]any{})
+	settings := list["settings"].(map[string]any)
+	if settings["all"] != false || len(settings["profiles"].([]any)) != 2 || settings["theme"] != "gruvbox" {
+		t.Fatal(settings)
+	}
+	r := call("doctor_check", map[string]any{"target": "@storage"})
+	if len(r["results"].([]any)) == 0 {
+		t.Fatal("нет результатов по профилю")
 	}
 }

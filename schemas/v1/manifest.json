@@ -9,6 +9,21 @@
     "version": {"type": "string", "minLength": 1, "maxLength": 32},
     "platforms": {"type": "array", "items": {"type": "string"}},
     "recommended": {"type": "boolean"},
+    "category":{"$ref":"#/$defs/tag"},
+    "profiles":{"type":"array","maxItems":32,"uniqueItems":true,"items":{"$ref":"#/$defs/tag"}},
+    "monitoring":{
+      "type":"object","required":["supported"],
+      "properties":{"supported":{"type":"boolean"},"interval":{"type":"integer","minimum":1,"maximum":3600}},
+      "if":{"properties":{"supported":{"const":true}}},"then":{"required":["interval"]},"else":{"not":{"required":["interval"]}}
+    },
+    "execution":{"type":"object","properties":{
+      "cost":{"enum":["light","periodic","heavy"]},"network":{"type":"boolean"},"privileged":{"type":"boolean"}
+    }},
+    "translations": {
+      "type":"object","propertyNames":{"pattern":"^[a-zA-Z][a-zA-Z0-9_-]{0,47}$"},
+      "additionalProperties":{"type":"object","propertyNames":{"minLength":1,"maxLength":96},
+        "additionalProperties":{"type":"string","minLength":1,"maxLength":2048}}
+    },
     "requires": {"type": "array", "maxItems": 16, "items": {"type":"string"}},
     "tools": {
       "type": "array", "maxItems": 16,
@@ -22,5 +37,13 @@
       }
     }
   },
-  "$defs": {"tool": {"type": "string", "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._+@-]{0,95}$"}}
+  "allOf":[
+    {"if":{"required":["execution"],"properties":{"execution":{"anyOf":[
+      {"required":["cost"],"properties":{"cost":{"const":"heavy"}}},
+      {"required":["privileged"],"properties":{"privileged":{"const":true}}}
+    ]}}},"then":{"properties":{"monitoring":{"properties":{"supported":{"const":false}}}}}},
+    {"if":{"required":["execution"],"properties":{"execution":{"required":["cost"],"properties":{"cost":{"const":"periodic"}}}}},
+      "then":{"properties":{"monitoring":{"properties":{"interval":{"minimum":300}}}}}}
+  ],
+  "$defs": {"tag":{"type":"string","pattern":"^[a-z][a-z0-9_-]{0,47}$"},"tool": {"type": "string", "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._+@-]{0,95}$"}}
 }

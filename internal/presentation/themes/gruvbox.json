@@ -1,0 +1,8 @@
+{
+  "id": "gruvbox", "name": "Gruvbox",
+  "colors": {
+    "background": "#282828", "text": "#ebdbb2", "muted": "#a89984",
+    "border": "#665c54", "accent": "#fabd2f", "selection": "#504945",
+    "success": "#b8bb26", "warning": "#fe8019", "error": "#fb4934", "meter": "#83a598"
+  }
+}

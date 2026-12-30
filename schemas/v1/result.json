@@ -4,6 +4,17 @@
   "properties": {
     "status": {"enum":["PASS","INFO","WARN","FAIL","CRITICAL","SKIP","UNKNOWN"]},
     "details": {"type":"array","items":{"type":"string","minLength":1,"maxLength":2048}},
+    "metrics":{"type":"array","maxItems":256,"items":{
+      "type":"object","required":["key","label","value","kind"],
+      "properties":{
+        "key":{"type":"string","pattern":"^[a-z][a-z0-9_.-]{0,95}$"},
+        "label":{"type":"string","minLength":1,"maxLength":160},
+        "value":{"type":"number"},"unit":{"type":"string","maxLength":32},
+        "kind":{"enum":["gauge","counter"]},"min":{"type":"number"},"max":{"type":"number"}
+      },
+      "dependentRequired":{"min":["max"],"max":["min"]}
+    }},
+    "used_percent": {"type":"number","minimum":0,"maximum":100},
     "message": {"type":"string","minLength":1,"maxLength":2048}
   }
 }

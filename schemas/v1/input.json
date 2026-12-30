@@ -6,11 +6,110 @@
     "os": {"type": "string", "minLength": 1},
     "arch": {"type": "string", "minLength": 1},
     "distro": {"type": "string"},
+    "language": {"type":"string","pattern":"^[a-zA-Z][a-zA-Z0-9_-]{0,47}$"},
+    "messages": {"type":"object","additionalProperties":{"type":"string","minLength":1,"maxLength":2048}},
     "facts": {
       "type": "object",
       "properties": {
+        "gpu.devices":{"type":"array","items":{"type":"object","required":["pci","vendor","model"],"properties":{
+          "pci":{"type":"string"},"vendor":{"type":"string"},"model":{"type":"string"},
+          "driver":{"type":"string"},"kernel":{"type":"string"},"nvml":{"type":"string"}
+        }}},
+        "gpu.telemetry":{"type":"array","items":{"type":"object","required":["pci","reasons"],"properties":{
+          "pci":{"type":"string"},"usage":{"type":"number"},"used":{"type":"integer","minimum":0},
+          "total":{"type":"integer","minimum":0},"temperature":{"type":"number"},"slowdown":{"type":"number"},
+          "power":{"type":"number"},"limit":{"type":"number"},"reasons":{"type":["array","null"],"items":{"type":"string"}}
+        }}},
+        "gpu.processes":{"type":"array","items":{"type":"object","required":["pci","pid","bytes"],"properties":{
+          "pci":{"type":"string"},"pid":{"type":"integer","minimum":1},"bytes":{"type":"integer","minimum":0}
+        }}},
+        "graphics.events":{"type":["object","null"],"required":["xid","flip","other"],"properties":{
+          "xid":{"type":"object","additionalProperties":{"type":"integer","minimum":0}},
+          "flip":{"type":"integer","minimum":0},"other":{"type":"integer","minimum":0}
+        }},
+        "graphics.displays":{"type":"object","required":["source","outputs"],"properties":{
+          "source":{"type":"string"},"outputs":{"$ref":"#/$defs/strings"}
+        }},
+        "graphics.session":{"type":"string"},
+        "graphics.opengl":{"$ref":"#/$defs/strings"},
+        "graphics.vulkan":{"type":"object","required":["icds","devices"],"properties":{
+          "icds":{"$ref":"#/$defs/strings"},"devices":{"$ref":"#/$defs/strings"}
+        }},
+        "cpu.governor":{"$ref":"#/$defs/cpuValues"},
+        "cpu.throttling":{"$ref":"#/$defs/cpuValues"},
+        "cpu.microcode":{"$ref":"#/$defs/cpuValues"},
+        "cpu.frequency":{"type":"array","items":{"type":"object","required":["policy","current"],"properties":{
+          "policy":{"type":"string"},"current":{"type":"integer","minimum":1},"min":{"type":"integer"},"max":{"type":"integer"}
+        }}},
+        "system.processes":{"type":"object","required":["cpu","memory"],"properties":{
+          "cpu":{"$ref":"#/$defs/processes"},"memory":{"$ref":"#/$defs/processes"}
+        }},
+        "cpu.usage":{"type":"object","required":["before","after"],"properties":{
+          "before":{"$ref":"#/$defs/cpus"},"after":{"$ref":"#/$defs/cpus"}
+        }},
+        "cpu.load":{"type":"object","required":["averages","cpus"],"properties":{
+          "averages":{"$ref":"#/$defs/averages"},"cpus":{"type":"integer","minimum":1}
+        }},
+        "system.pressure":{"type":"object","additionalProperties":{"$ref":"#/$defs/averages"}},
+        "storage.deleted":{"$ref":"#/$defs/diskUsage"},
+        "storage.large":{"$ref":"#/$defs/diskUsage"},
+        "memory.swap":{"allOf":[{"$ref":"#/$defs/capacity"}],"properties":{
+          "in":{"type":"integer","minimum":0},"out":{"type":"integer","minimum":0},"seconds":{"type":"number","minimum":0}
+        }},
+        "memory.zram":{"type":"array","items":{"type":"object","required":["device","size","original","compressed","allocated"],"properties":{
+          "device":{"type":"string"},"algorithm":{"type":"string"},"size":{"type":"integer","minimum":1},
+          "original":{"type":"integer","minimum":0},"compressed":{"type":"integer","minimum":0},"allocated":{"type":"integer","minimum":0}
+        }}},
+        "memory.oom":{"type":"object","properties":{"kills":{"type":"integer","minimum":0},"recent":{"type":"integer","minimum":0}}},
+        "memory.ecc":{"type":"array","items":{"type":"object","required":["controller"],"properties":{
+          "controller":{"type":"string"},"corrected":{"type":"integer","minimum":0},"uncorrected":{"type":"integer","minimum":0}
+        }}},
+        "memory.modules":{"type":"array","items":{"type":"object","required":["slot","size"],"properties":{
+          "slot":{"type":"string"},"size":{"type":"integer","minimum":1},"type":{"type":"string"},
+          "speed":{"type":"integer","minimum":0},"configured":{"type":"integer","minimum":0}
+        }}},
+        "memory.growth":{"type":"object","required":["samples","seconds","processes"],"properties":{
+          "samples":{"type":"integer","minimum":0,"maximum":5},"seconds":{"type":"number","minimum":0},
+          "processes":{"type":"array","items":{"type":"object","required":["pid","name","rss"],"properties":{
+            "pid":{"type":"integer","minimum":1},"name":{"type":"string"},
+            "rss":{"type":"array","minItems":5,"maxItems":5,"items":{"type":"integer","minimum":0}}
+          }}}
+        }},
+        "storage.btrfs":{"type":"array","items":{"type":"object","required":["path","errors"],"properties":{
+          "path":{"type":"string"},"errors":{"type":["object","null"],"additionalProperties":{"type":"integer","minimum":0}},
+          "scrub":{"type":"string"},"scrub_errors":{"type":"boolean"}
+        }}},
+        "storage.snapshots":{"type":"array","items":{"type":"object","required":["path"],"properties":{
+          "path":{"type":"string"},"count":{"type":"integer","minimum":0},"exclusive":{"type":"integer","minimum":0}
+        }}},
+        "storage.smart":{"type":"array","items":{"type":"object","required":["device","exit_code"],"properties":{
+          "device":{"type":"string","pattern":"^sd[a-z]+$"},"model":{"type":"string"},"rotational":{"type":"boolean"},
+          "error":{"type":"string"},"exit_code":{"type":"integer","minimum":0,"maximum":255},"passed":{"type":"boolean"},
+          "temperature":{"type":"integer"},"reallocated":{"type":"integer","minimum":0},"pending":{"type":"integer","minimum":0},
+          "uncorrectable":{"type":"integer","minimum":0},"crc":{"type":"integer","minimum":0}
+        }}},
+        "storage.trim":{"type":"object","required":["volumes"],"properties":{
+          "volumes":{"type":"array","items":{"type":"object","required":["device","path","online"],"properties":{
+            "device":{"type":"string"},"path":{"type":"string"},"online":{"type":"boolean"},"discard_max":{"type":"integer","minimum":0}
+          }}},
+          "timer":{"type":"string"},"enabled":{"type":"string"},"last":{"type":"string"},"next":{"type":"string"},"service_result":{"type":"string"}
+        }},
+        "storage.errors":{"type":["object","null"],"additionalProperties":{"type":"integer","minimum":0}},
+        "storage.fstab":{"type":"array","items":{"type":"object","required":["line"],"properties":{
+          "line":{"type":"integer","minimum":1},"path":{"type":"string"},"optional":{"type":"boolean"},"invalid":{"type":"boolean"},
+          "mounted":{"type":"boolean"},"present":{"type":"boolean"},"matches":{"type":"boolean"}
+        }}},
+        "storage.mounts":{"type":"array","items":{"type":"object","required":["device","path","type","space","inodes","read_only"],"properties":{
+          "device":{"type":"string","pattern":"^[0-9]+:[0-9]+$"},"path":{"type":"string"},"type":{"type":"string"},
+          "space":{"$ref":"#/$defs/capacity"},"inodes":{"$ref":"#/$defs/capacity"},"read_only":{"type":"boolean"}
+        }}},
+        "storage.io":{"type":"object","required":["before","after","seconds"],"properties":{
+          "seconds":{"type":"number","exclusiveMinimum":0},"before":{"$ref":"#/$defs/disks"},"after":{"$ref":"#/$defs/disks"}
+        }},
         "storage.space": {"$ref": "#/$defs/capacity"},
-        "system.memory": {"$ref": "#/$defs/capacity"},
+        "system.memory":{"allOf":[{"$ref":"#/$defs/capacity"}],"properties":{
+          "cached":{"type":"integer","minimum":0},"buffers":{"type":"integer","minimum":0},"reclaimable":{"type":"integer","minimum":0}
+        }},
         "system.failed": {"type": "array", "items": {"type":"string"}},
         "hardware.temperatures": {"type": ["array", "null"], "items": {"type":"number"}},
         "hardware.sensors": {"type":"array","items":{"$ref":"#/$defs/temperature"}},
@@ -24,6 +123,25 @@
     }
   },
   "$defs": {
+    "diskUsage":{"type":"object","required":["bytes","count","skipped","largest"],"properties":{
+      "bytes":{"type":"integer","minimum":0},"count":{"type":"integer","minimum":0},"skipped":{"type":"integer","minimum":0},
+      "largest":{"type":"array","maxItems":10,"items":{"type":"object","required":["label","bytes"],"properties":{
+        "label":{"type":"string"},"bytes":{"type":"integer","minimum":0}
+      }}}
+    }},
+    "disks":{"type":"object","additionalProperties":{"type":"object","required":["reads","read_sectors","read_ms","writes","write_sectors","write_ms"],"properties":{
+      "reads":{"type":"integer","minimum":0},"read_sectors":{"type":"integer","minimum":0},"read_ms":{"type":"integer","minimum":0},
+      "writes":{"type":"integer","minimum":0},"write_sectors":{"type":"integer","minimum":0},"write_ms":{"type":"integer","minimum":0}
+    }}},
+    "strings":{"type":"array","items":{"type":"string"}},
+    "cpuValues":{"type":"object","additionalProperties":{"type":"string"}},
+    "processes":{"type":"array","maxItems":5,"items":{"type":"object","required":["pid","name","cpu","rss"],"properties":{
+      "pid":{"type":"integer","minimum":1},"name":{"type":"string"},"cpu":{"type":"number","minimum":0},"rss":{"type":"integer","minimum":0}
+    }}},
+    "averages":{"type":"array","minItems":3,"maxItems":3,"items":{"type":"number","minimum":0}},
+    "cpus":{"type":"object","additionalProperties":{"type":"object","required":["busy","total"],"properties":{
+      "busy":{"type":"integer","minimum":0},"total":{"type":"integer","minimum":0}
+    }}},
     "temperature": {
       "type":"object", "required":["chip","label","celsius"],
       "properties":{
@@ -34,7 +152,8 @@
     "controller": {
       "type":"object", "required":["controller"],
       "properties":{
-        "controller":{"type":"string"}, "model":{"type":"string"},
+        "controller":{"type":"string"}, "model":{"type":"string"}, "state":{"type":"string"},
+        "temperature":{"type":"number"}, "max":{"type":"number"}, "critical":{"type":"number"},
         "error":{"type":"string"},
         "smart":{
           "type":"object",
