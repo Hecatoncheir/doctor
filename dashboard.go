@@ -56,10 +56,11 @@ func reportLines(r app.Report, note string) []ui.ReportLine {
 	if note != "" {
 		add(ui.Clean(note))
 	}
-	colors := map[string]int{"PASS": 32, "INFO": 36, "WARN": 33, "CRITICAL": 31, "FAIL": 31, "ERROR": 31}
 	for _, it := range r.Results {
-		text := fmt.Sprintf("\033[%dm%-9s\033[0m %-22s %s", colors[it.Status], it.Status, it.Name, ui.Clean(it.Message))
-		lines = append(lines, ui.ReportLine{ID: it.ID, Text: text, Details: it.Details})
+		lines = append(lines, ui.ReportLine{
+			ID: it.ID, Status: it.Status, Name: it.Name,
+			Text: ui.Clean(it.Message), Details: it.Details,
+		})
 	}
 	for _, err := range r.Errors {
 		add("! " + ui.Clean(err))

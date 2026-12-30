@@ -20,7 +20,7 @@ func TestReportDetails(t *testing.T) {
 	}
 	for i, item := range r.Results {
 		row := lines[i+1]
-		if row.ID != item.ID || !strings.Contains(row.Text, item.Message) || len(row.Details) != 1 || row.Details[0] != item.Details[0] || strings.Contains(row.Text, row.Details[0]) {
+		if row.ID != item.ID || row.Status != item.Status || row.Name != item.Name || row.Text != item.Message || len(row.Details) != 1 || row.Details[0] != item.Details[0] || strings.Contains(row.Text, row.Details[0]) {
 			t.Fatal(row)
 		}
 	}

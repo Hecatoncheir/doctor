@@ -32,8 +32,8 @@ type Option struct {
 
 // ReportLine хранит строку отчёта и подробности, если их вернул модуль.
 type ReportLine struct {
-	ID, Text string
-	Details  []string
+	ID, Status, Name, Text string
+	Details                []string
 }
 
 // Позиции в отчёте после переноса строк, включая раскрытые подробности.
@@ -99,31 +99,77 @@ func (m menu) Init() tea.Cmd { return nil }
 
 func (m menu) optionIndex() int { return m.cursor - len(m.sections) }
 
-func (m *menu) addLine(line string) {
-	wrapped := ansi.Wrap(line, max(10, m.width-4), "")
-	m.lines = append(m.lines, strings.Split(wrapped, "\n")...)
+func (m menu) contentWidth() int { return max(10, m.width-4) }
+
+// В каждой колонке переносим текст отдельно, в экранных ячейках терминала.
+func (m *menu) addBlock(prefix, text string) {
+	indent := ansi.StringWidth(prefix)
+	wrapped := ansi.Wrap(text, m.contentWidth()-indent, "")
+	continuation := strings.Repeat(" ", indent)
+	for _, line := range strings.Split(wrapped, "\n") {
+		m.lines = append(m.lines, prefix+line)
+		prefix = continuation
+	}
+}
+
+func (m *menu) addRow(marker string, row ReportLine) {
+	if row.Status == "" {
+		m.addBlock(marker, row.Text)
+		return
+	}
+	const nameWidth = 22
+	const minResultWidth = 16
+	colors := map[string]int{"PASS": 32, "INFO": 36, "WARN": 33, "CRITICAL": 31, "FAIL": 31, "ERROR": 31}
+	status := fmt.Sprintf("\033[%dm%s\033[0m", colors[row.Status], row.Status)
+	prefix := marker + status + strings.Repeat(" ", max(1, 10-ansi.StringWidth(status)))
+	width := m.contentWidth()
+	nameStart := ansi.StringWidth(prefix)
+	resultStart := nameStart + nameWidth + 1
+	if width-resultStart < minResultWidth {
+		// В узком окне для результата выделяем всю ширину под заголовком.
+		if width-nameStart < 8 {
+			m.addBlock(marker, status)
+			prefix = "  "
+		}
+		m.addBlock(prefix, row.Name)
+		m.addBlock("    ", row.Text)
+		return
+	}
+	names := strings.Split(ansi.Wrap(row.Name, nameWidth, ""), "\n")
+	results := strings.Split(ansi.Wrap(row.Text, width-resultStart, ""), "\n")
+	for i := range max(len(names), len(results)) {
+		line := prefix
+		if i < len(names) {
+			line += names[i]
+		}
+		if i < len(results) {
+			line += strings.Repeat(" ", max(1, resultStart-ansi.StringWidth(line))) + results[i]
+		}
+		m.lines = append(m.lines, line)
+		prefix = strings.Repeat(" ", nameStart)
+	}
 }
 
 func (m *menu) layout() {
 	m.lines = nil
 	m.sections = nil
 	for _, row := range m.original {
+		if row.ID == "" {
+			m.addBlock("", row.Text)
+			continue
+		}
 		if len(row.Details) == 0 {
-			prefix := ""
-			if row.ID != "" {
-				prefix = "  "
-			}
-			m.addLine(prefix + row.Text)
+			m.addRow("  ", row)
 			continue
 		}
 		start := len(m.lines)
 		if m.expanded[row.ID] {
-			m.addLine("▾ " + row.Text)
+			m.addRow("▾ ", row)
 			for _, detail := range row.Details {
-				m.addLine("    " + Clean(detail))
+				m.addBlock("    ", Clean(detail))
 			}
 		} else {
-			m.addLine("▸ " + row.Text)
+			m.addRow("▸ ", row)
 		}
 		m.sections = append(m.sections, section{id: row.ID, start: start, end: len(m.lines)})
 	}
@@ -212,7 +258,7 @@ func (m menu) page() int { return max(1, m.height-7-len(m.options)) }
 
 func (m menu) View() tea.View {
 	var b strings.Builder
-	width := max(10, m.width-4)
+	width := m.contentWidth()
 	line := func(s string) { fmt.Fprintln(&b, "  "+ansi.Truncate(s, width, "…")) }
 	line("\033[1;36mDOCTOR\033[0m    " + m.title)
 	line("\033[90m" + strings.Repeat("─", min(width, 85)) + "\033[0m")

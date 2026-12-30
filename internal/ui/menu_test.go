@@ -160,3 +160,56 @@ func TestFocusWhileScrolling(t *testing.T) {
 		t.Fatal(m.View().Content)
 	}
 }
+
+func TestReportColumnWrap(t *testing.T) {
+	row := ReportLine{
+		ID: "hardware.sensors", Status: "INFO", Name: "Датчики температуры",
+		Text:    "Максимум 78.8 °C · Samsung SSD 980 PRO 1TB (nvme-pci-0100) · Sensor 2 · всего 19",
+		Details: []string{"Показание датчика"},
+	}
+	m := menu{original: []ReportLine{row}, expanded: make(map[string]bool), width: 110, height: 24}
+	m.layout()
+	t.Log("\n" + ansi.Strip(m.View().Content))
+	for _, key := range []rune{tea.KeyRight, tea.KeyLeft} {
+		m = press(m, key)
+		first := ansi.Strip(m.lines[0])
+		prefix, _, ok := strings.Cut(first, "Максимум")
+		if !ok || len(m.lines) < 2 || m.lines[1] != strings.Repeat(" ", ansi.StringWidth(prefix))+"всего 19" {
+			t.Fatalf("перенос результата: %q", m.lines)
+		}
+	}
+	next, _ := m.Update(tea.WindowSizeMsg{Width: 140, Height: 24})
+	m = next.(menu)
+	if len(m.lines) != 1 || !strings.Contains(m.lines[0], row.Text) {
+		t.Fatal(m.lines)
+	}
+}
+
+func TestReportColumnWidths(t *testing.T) {
+	m := menu{original: []ReportLine{
+		{ID: "example.long", Status: "UNKNOWN", Name: "温度 с очень длинным названием проверки", Text: strings.Repeat("Показание ", 8) + "последнее", Details: []string{strings.Repeat("датчик ", 10) + "конец"}},
+		{ID: "system.memory", Status: "PASS", Name: "Память", Text: "Доступно"},
+	}, expanded: map[string]bool{"example.long": true}, height: 40}
+	for _, width := range []int{14, 24, 40, 54, 55, 80, 120} {
+		m.width = width
+		m.layout()
+		for _, line := range m.lines {
+			if ansi.StringWidth(line) > width-4 {
+				t.Fatalf("ширина %d, строка %q", width, line)
+			}
+		}
+		if width < 55 {
+			continue
+		}
+		first, _, ok := strings.Cut(ansi.Strip(m.lines[0]), "Показание")
+		last, _, found := strings.Cut(ansi.Strip(m.lines[len(m.lines)-1]), "Доступно")
+		if !ok || !found || ansi.StringWidth(first) != ansi.StringWidth(last) {
+			t.Fatal(m.lines)
+		}
+		for _, line := range m.lines {
+			if strings.HasSuffix(line, "конец") && !strings.HasPrefix(line, "    ") {
+				t.Fatal(line)
+			}
+		}
+	}
+}
