@@ -13,6 +13,9 @@ type Tool = p.Tool
 type Result = p.Result
 type Capacity = p.Capacity
 type ArchPackages = p.ArchPackages
+type Temperature = p.Temperature
+type NVMeHealth = p.NVMeHealth
+type SMART = p.SMART
 type Input = p.Input
 
 // Check описывает проверку. Версия протокола подставляется автоматически.
