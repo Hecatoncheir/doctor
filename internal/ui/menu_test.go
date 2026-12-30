@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
 )
 
 func press(m menu, code rune) menu {
@@ -12,43 +13,109 @@ func press(m menu, code rune) menu {
 	return next.(menu)
 }
 
-func TestSectionKeys(t *testing.T) {
-	section := &Section{Row: 1, Label: "датчики", Details: []string{"CPU 67 °C", "SSD 46 °C"}}
-	m := menu{section: section, original: []string{"Сводка", "Максимум 67 °C", "Память"}, options: []Option{{Text: "Повторить"}, {Text: "Выйти"}}, width: 100, height: 24}
+func sampleReport() menu {
+	m := menu{
+		original: []ReportLine{
+			{Text: "Сводка"},
+			{ID: "hardware.sensors", Text: "Температура", Details: []string{"CPU 67 °C", "SSD 46 °C"}},
+			{ID: "system.memory", Text: "Память"},
+			{ID: "example.extra", Text: "Внешняя проверка", Details: []string{"Строка модуля"}},
+		},
+		expanded: make(map[string]bool),
+		options:  []Option{{Text: "Повторить"}, {Text: "Выйти"}},
+		width:    100, height: 24,
+	}
 	m.layout()
-	view := m.View().Content
-	if !strings.Contains(view, "▸ Максимум") || strings.Contains(view, "SSD") || !strings.Contains(view, "Пробел раскрыть датчики") {
+	return m
+}
+
+func TestIndependentSections(t *testing.T) {
+	m := sampleReport()
+	view := ansi.Strip(m.View().Content)
+	if !strings.Contains(view, "› ▸ Температура") || strings.Contains(view, "SSD") || strings.Contains(view, "Строка модуля") {
 		t.Fatal(view)
+	}
+	m = press(m, tea.KeyEnter)
+	if !m.expanded["hardware.sensors"] || m.accepted {
+		t.Fatal("Enter должен раскрыть проверку")
 	}
 	m = press(m, tea.KeyDown)
-	m = press(m, tea.KeySpace)
-	view = m.View().Content
-	if !strings.Contains(view, "▾ Максимум") || !strings.Contains(view, "SSD 46 °C") || !strings.Contains(view, "Пробел свернуть датчики") {
+	m = press(m, 'l')
+	m = press(m, 'l')
+	view = ansi.Strip(m.View().Content)
+	if !strings.Contains(view, "› ▾ Внешняя проверка") || !strings.Contains(view, "SSD 46 °C") || !strings.Contains(view, "Строка модуля") {
 		t.Fatal(view)
 	}
+	m = press(m, 'k')
+	m = press(m, 'h')
+	m = press(m, 'h')
+	if m.expanded["hardware.sensors"] || !m.expanded["example.extra"] {
+		t.Fatal(m.expanded)
+	}
 	m = press(m, tea.KeyRight)
-	if !section.Expanded || m.accepted || m.cursor != 1 {
-		t.Fatal("переключение изменило выбранную команду")
+	m = press(m, 'j')
+	m = press(m, tea.KeyLeft)
+	if !m.expanded["hardware.sensors"] || m.expanded["example.extra"] {
+		t.Fatal(m.expanded)
 	}
 	m = press(m, tea.KeySpace)
-	if section.Expanded {
-		t.Fatal("повторный пробел не свернул список")
-	}
-	m = press(m, tea.KeyRight)
-	if !section.Expanded {
-		t.Fatal("стрелка вправо не раскрыла список")
-	}
-	m = press(m, tea.KeyLeft)
-	if section.Expanded || strings.Contains(m.View().Content, "SSD") {
-		t.Fatal("стрелка влево не скрыла список")
+	m = press(m, tea.KeyEnter)
+	if m.expanded["example.extra"] || m.accepted {
+		t.Fatal(m.expanded)
 	}
 }
 
-func TestSectionAfterScrollAndResize(t *testing.T) {
-	section := &Section{Label: "датчики", Details: strings.Split(strings.Repeat("Длинное имя датчика температуры\n", 20)+"Последний", "\n")}
-	m := menu{section: section, original: []string{"Максимум", "Память"}, width: 80, height: 15}
+func TestReportMenuNavigation(t *testing.T) {
+	m := sampleReport()
+	m = press(m, tea.KeyTab)
+	if m.optionIndex() != 0 || !strings.Contains(ansi.Strip(m.View().Content), "› Повторить") {
+		t.Fatal(m.View().Content)
+	}
+	m = press(m, 'l')
+	m = press(m, tea.KeySpace)
+	if len(m.expanded) != 0 {
+		t.Fatal("команды меню изменили подробности")
+	}
+	m = press(m, tea.KeyUp)
+	if m.cursor != 1 {
+		t.Fatal(m.cursor)
+	}
+	m = press(m, 'j')
+	m = press(m, 'j')
+	if m.optionIndex() != 1 {
+		t.Fatal(m.cursor)
+	}
+	m = press(m, tea.KeyTab)
+	if m.cursor != 0 {
+		t.Fatal(m.cursor)
+	}
+	m = press(m, tea.KeyTab)
+	m = press(m, tea.KeyDown)
+	m = press(m, tea.KeyEnter)
+	if !m.accepted || m.optionIndex() != 1 {
+		t.Fatal("неверный индекс команды")
+	}
+}
+
+func TestRefreshByID(t *testing.T) {
+	m := sampleReport()
+	m = press(m, tea.KeyEnter)
+	m.original = []ReportLine{
+		{ID: "example.extra", Text: "Другая проверка", Details: []string{"Закрыто"}},
+		{ID: "hardware.sensors", Text: "Обновлено", Details: []string{"Новое показание"}},
+	}
+	m.layout()
+	view := m.View().Content
+	if !strings.Contains(view, "Новое показание") || strings.Contains(view, "Закрыто") || strings.Contains(view, "67 °C") {
+		t.Fatal(view)
+	}
+}
+
+func TestSectionsAfterScrollAndResize(t *testing.T) {
+	m := sampleReport()
+	m.original[1].Details = strings.Split(strings.Repeat("Длинное имя датчика температуры\n", 20)+"Последний", "\n")
 	m = press(m, tea.KeyRight)
-	next, _ := m.Update(tea.WindowSizeMsg{Width: 24, Height: 13})
+	next, _ := m.Update(tea.WindowSizeMsg{Width: 24, Height: 15})
 	m = next.(menu)
 	for range 20 {
 		m = press(m, tea.KeyPgDown)
@@ -56,16 +123,40 @@ func TestSectionAfterScrollAndResize(t *testing.T) {
 	if !strings.Contains(m.View().Content, "Последний") {
 		t.Fatal(m.View().Content)
 	}
+	m = press(m, tea.KeyDown)
+	if !strings.Contains(ansi.Strip(m.View().Content), "› ▸ Внешняя") {
+		t.Fatal(m.View().Content)
+	}
+	m = press(m, tea.KeyUp)
+	if !strings.Contains(ansi.Strip(m.View().Content), "› ▾ Температура") {
+		t.Fatal(m.View().Content)
+	}
 	m = press(m, tea.KeyLeft)
-	if m.offset != 0 || len(m.lines) != 2 || !strings.Contains(m.View().Content, "Память") {
+	if m.offset != 0 || len(m.lines) != 4 || !strings.Contains(m.View().Content, "Память") {
 		t.Fatal(m.View().Content)
 	}
 }
 
-func TestSpaceStillSelectsOptions(t *testing.T) {
-	m := menu{multi: true, options: []Option{{Text: "Проверка"}}, width: 80, height: 24}
+func TestNoDetailsAndMultiSelect(t *testing.T) {
+	m := menu{original: []ReportLine{{ID: "empty", Text: "Без подробностей"}}, multi: true, options: []Option{{Text: "Проверка"}}, width: 80, height: 24}
+	m.layout()
 	m = press(m, tea.KeySpace)
-	if !m.options[0].Checked || strings.Contains(m.View().Content, "раскрыть") {
+	if !m.options[0].Checked || m.optionIndex() != 0 || strings.Contains(m.View().Content, "▸") {
+		t.Fatal(m.View().Content)
+	}
+}
+
+func TestFocusWhileScrolling(t *testing.T) {
+	m := sampleReport()
+	m.height = 13
+	m.original[1].Details = strings.Split(strings.Repeat("данные\n", 20), "\n")
+	m = press(m, tea.KeyRight)
+	m = press(m, tea.KeyPgDown)
+	if !strings.Contains(m.View().Content, "› hardware.sensors") {
+		t.Fatal(m.View().Content)
+	}
+	m = press(m, 'h')
+	if m.expanded["hardware.sensors"] || !strings.Contains(ansi.Strip(m.View().Content), "› ▸ Температура") {
 		t.Fatal(m.View().Content)
 	}
 }
