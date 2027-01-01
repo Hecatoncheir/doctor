@@ -96,6 +96,23 @@ func dashboard(ctx context.Context, a *app.App) error {
 	}
 	if a.First && variant == "doctor-minimal" {
 		loadCatalog(ctx)
+		if len(a.Entries) == 0 && officialDigest != "" {
+			t := a.Style.Text
+			choice, err := ui.Choose(a.Style, t("official.download"), []string{officialBundle(a).URL()}, options(t("official.download"), t("official.skip")), false)
+			if err != nil {
+				return err
+			}
+			if len(choice) > 0 && choice[0] == 0 {
+				p, err := officialPlan(a, nil)
+				if err != nil {
+					return err
+				}
+				if err = p.Apply(ctx); err != nil {
+					return err
+				}
+				scan(ctx, a)
+			}
+		}
 	}
 	if a.First && (load || len(a.Entries) > 0) {
 		if ok, err := selectChecks(a, func() { loadCatalog(ctx) }); err != nil || !ok {

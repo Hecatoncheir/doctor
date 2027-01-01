@@ -19,7 +19,7 @@ import (
 
 func printHelp() {
 	t := baseApp().Style.Text
-	for _, key := range []string{"title", "", "tui", "settings", "monitor", "profiles", "list", "check", "all", "storage", "recommendations", "install", "git", "", "track", "version", "mcp", "updates", "update", "self", "clean", "dry", "", "directory"} {
+	for _, key := range []string{"title", "", "tui", "settings", "monitor", "profiles", "list", "check", "all", "storage", "recommendations", "install", "git", "official", "", "track", "rollback", "version", "mcp", "updates", "update", "self", "clean", "dry", "", "directory"} {
 		if key == "" {
 			fmt.Println()
 			continue
@@ -84,6 +84,7 @@ func scan(ctx context.Context, a *app.App) {
 	a.Entries = nil
 	a.Errors = []string{}
 	a.Scan(ctx, bundled, "", true)
+	loadOfficial(ctx, a)
 	if os.Getenv("DOCTOR_CHECKS") == "" {
 		a.Directory = filepath.Join(dir, "checks")
 		if exe, err := os.Executable(); err == nil {
@@ -136,8 +137,17 @@ func run(ctx context.Context, args []string) (int, error) {
 		}
 		fmt.Println(variant, version)
 		return 0, nil
-	case "updates", "update", "self-update", "clean":
+	case "updates", "update", "self-update", "clean", "rollback":
 		return 0, maintenanceCLI(ctx, args, asJSON)
+	}
+	if len(args) >= 2 && args[0] == "install" && args[1] == "official" {
+		a := baseApp()
+		a.Catalog = &catalog.Catalog{}
+		p, err := officialPlan(a, args[2:])
+		if err != nil {
+			return 2, err
+		}
+		return 0, showPlan(ctx, p, asJSON, asJSON, a.Style)
 	}
 	if len(args) > 2 || (len(args) == 2 && args[0] != "install" && args[0] != "check") {
 		return 2, fmt.Errorf("проверьте аргументы с помощью doctor --help")

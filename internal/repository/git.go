@@ -3,6 +3,7 @@ package repository
 import (
 	"bytes"
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net/url"
@@ -18,14 +19,19 @@ import (
 )
 
 type File struct {
-	ID, Name, Version string
-	URL, Revision     string
-	Data              []byte
-	Module            *wasm.Module
+	ID, Name, Version    string
+	URL, Revision        string
+	Data                 []byte
+	Module               *wasm.Module
+	Publisher, Signature string
 }
 
 func Validate(raw string) error {
-	u, err := url.Parse(raw)
+	base, pin, pinned := strings.Cut(raw, "#")
+	if pinned && !revisionPattern.MatchString(pin) {
+		return fmt.Errorf("после # нужен полный хеш коммита Git")
+	}
+	u, err := url.Parse(base)
 	if err != nil || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
 		return fmt.Errorf("нужен URL без учётных данных, параметров и фрагмента")
 	}
@@ -42,6 +48,11 @@ func Fetch(ctx context.Context, raw string, c *catalog.Catalog) ([]File, error) 
 	if err := Validate(raw); err != nil {
 		return nil, err
 	}
+	base, pin, pinned := strings.Cut(raw, "#")
+	key, err := trustedKey(base)
+	if err != nil {
+		return nil, err
+	}
 	ctx, cancel := context.WithTimeout(ctx, 90*time.Second)
 	defer cancel()
 	dir, err := os.MkdirTemp("", "doctor-git-*")
@@ -56,14 +67,29 @@ func Fetch(ctx context.Context, raw string, c *catalog.Catalog) ([]File, error) 
 		cmd.WaitDelay = time.Second
 		return cmd.Output()
 	}
-	if _, err = run("clone", "--bare", "--depth=1", "--no-local", "--no-tags", "--template=", "--", raw, "repo"); err != nil {
+	if _, err = run("clone", "--bare", "--depth=1", "--no-local", "--no-tags", "--template=", "--", base, "repo"); err != nil {
 		return nil, fmt.Errorf("не удалось клонировать репозиторий: %w", err)
 	}
-	revision, err := run("-C", "repo", "rev-parse", "HEAD")
+	ref := "HEAD"
+	if pinned {
+		if _, err = run("-C", "repo", "fetch", "--no-tags", "--depth=1", "origin", pin); err != nil {
+			return nil, fmt.Errorf("ревизия %s недоступна: %w", pin, err)
+		}
+		ref = "FETCH_HEAD"
+	}
+	revision, err := run("-C", "repo", "rev-parse", ref+"^{commit}")
 	if err != nil {
 		return nil, err
 	}
-	list, err := run("-C", "repo", "ls-tree", "-rlz", "HEAD")
+	commit := strings.TrimSpace(string(revision))
+	if pinned && commit != pin {
+		return nil, fmt.Errorf("не совпала ревизия Git")
+	}
+	return inspectTree(ctx, c, run, raw, commit, key)
+}
+
+func inspectTree(ctx context.Context, c *catalog.Catalog, run func(...string) ([]byte, error), raw, commit string, key []byte) ([]File, error) {
+	list, err := run("-C", "repo", "ls-tree", "-rlz", commit)
 	if err != nil {
 		return nil, err
 	}
@@ -88,6 +114,10 @@ func Fetch(ctx context.Context, raw string, c *catalog.Catalog) ([]File, error) 
 		if err != nil {
 			return nil, err
 		}
+		signature, err := signatureFor(run, commit, name, key, blob)
+		if err != nil {
+			return nil, err
+		}
 		m, err := c.Inspect(ctx, blob)
 		if err != nil {
 			return nil, fmt.Errorf("%q: %w", name, err)
@@ -96,10 +126,10 @@ func Fetch(ctx context.Context, raw string, c *catalog.Catalog) ([]File, error) 
 			return nil, fmt.Errorf("повторный модуль %s", m.ID)
 		}
 		seen[m.ID] = true
-		files = append(files, File{ID: m.ID, Name: m.Name, Version: m.Version, Data: blob, Module: m, URL: raw, Revision: strings.TrimSpace(string(revision))})
+		files = append(files, File{ID: m.ID, Name: m.Name, Version: m.Version, Data: blob, Module: m, URL: raw, Revision: commit, Publisher: hex.EncodeToString(key), Signature: signature})
 	}
 	if len(files) == 0 {
-		return nil, fmt.Errorf("в HEAD нет готовых файлов .wasm")
+		return nil, fmt.Errorf("в выбранной ревизии нет готовых файлов .wasm")
 	}
 	return files, nil
 }
@@ -122,6 +152,9 @@ func Save(dir string, files []File) (err error) {
 		}
 	}()
 	for _, file := range files {
+		if err = verifySignature(file.URL, file.Data, file.Publisher, file.Signature); err != nil {
+			return err
+		}
 		category, _, _ := strings.Cut(file.ID, ".")
 		if err = root.MkdirAll(category, 0700); err != nil {
 			return err

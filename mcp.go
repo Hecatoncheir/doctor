@@ -109,7 +109,7 @@ func newServer() *mcp.Server {
 			defer a.Engine.Close(ctx)
 			return nil, a.Run(ctx, q.Target), nil
 		})
-	mcp.AddTool(srv, &mcp.Tool{Name: "doctor_plan", Description: "Проверить обновления или подготовить установку, настройку, обновление либо очистку. Показать план перед doctor_apply. Следующий план заменяет предыдущий."},
+	mcp.AddTool(srv, &mcp.Tool{Name: "doctor_plan", Description: "Проверить обновления или подготовить установку, настройку, обновление, откат либо очистку. Показать план перед doctor_apply. Следующий план заменяет предыдущий."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, r request) (*mcp.CallToolResult, any, error) {
 			a, err := openApp(ctx)
 			if err != nil {

@@ -10,6 +10,7 @@ import (
 
 	"github.com/Hecatoncheir/doctor/internal/app"
 	"github.com/Hecatoncheir/doctor/internal/presentation"
+	"github.com/Hecatoncheir/doctor/internal/repository"
 	"github.com/Hecatoncheir/doctor/internal/ui"
 )
 
@@ -60,7 +61,7 @@ func maintenanceCLI(ctx context.Context, args []string, asJSON bool) error {
 	r := request{args[0], args[1], args[2:]}
 	// Системным операциям не требуется загружать сторонние WASM.
 	a := baseApp()
-	if r.Action == "update" && r.Target == "modules" {
+	if (r.Action == "update" || r.Action == "rollback") && r.Target == "modules" {
 		var err error
 		a, err = openApp(ctx)
 		if err != nil {
@@ -82,6 +83,15 @@ func maintenanceUI(ctx context.Context, a *app.App) error {
 		labels = append(labels, t("maintenance."+k))
 	}
 	targets := []string{"self", "modules", "system", "managers", "flatpak", "flatpak-system", "cache", "yay", "orphans", "flatpak", "flatpak-system"}
+	officialIndex := -1
+	if variant == "doctor-minimal" && officialDigest != "" {
+		officialIndex = len(labels)
+		labels = append(labels, t("official.download"))
+	}
+	backups := repository.Backups(a.Directory, a.Catalog)
+	if len(backups) > 0 {
+		labels = append(labels, t("maintenance.rollback"))
+	}
 	lines := []string{t("maintenance.help")}
 	if a.Manager.Distro == "arch" && a.Manager.Available("paccache") {
 		summary, err := prepare(ctx, a, request{Action: "clean", Target: "summary"})
@@ -97,9 +107,20 @@ func maintenanceUI(ctx context.Context, a *app.App) error {
 		return err
 	}
 	i := choice[0]
-	r := request{Action: "update", Target: targets[i]}
-	if i >= 6 {
-		r.Action = "clean"
+	var r request
+	if i == officialIndex {
+		r = request{Action: "install", Target: "official"}
+	} else if i >= len(targets) {
+		ids, err := ui.Choose(a.Style, t("maintenance.rollback"), nil, options(backups...), false)
+		if err != nil || len(ids) == 0 {
+			return err
+		}
+		r = request{Action: "rollback", Target: "modules", Names: []string{backups[ids[0]]}}
+	} else {
+		r = request{Action: "update", Target: targets[i]}
+		if i >= 6 {
+			r.Action = "clean"
+		}
 	}
 	p, err := prepare(ctx, a, r)
 	if err != nil {

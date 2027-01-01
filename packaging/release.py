@@ -41,7 +41,7 @@ def archive_name(tag, system, arch):
 
 
 def check_assets(tag, directory):
-    expected = {f"Doctor-{tag}-macos-universal.dmg", "PKGBUILD"}
+    expected = {f"Doctor-{tag}-macos-universal.dmg", "PKGBUILD", "official.wasm"}
     for arch in ("amd64", "arm64"):
         expected.add(f"Doctor-{tag}-linux-{arch}.run")
         expected.add(f"Doctor-{tag}-windows-{arch}-setup.exe")

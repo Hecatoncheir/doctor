@@ -15,14 +15,18 @@ import (
 )
 
 type Source struct {
-	URL      string `json:"url"`
-	Revision string `json:"revision"`
-	Version  string `json:"version"`
-	SHA256   string `json:"sha256"`
+	URL       string `json:"url"`
+	Revision  string `json:"revision"`
+	Version   string `json:"version"`
+	SHA256    string `json:"sha256"`
+	Publisher string `json:"publisher,omitempty"`
+	Signature string `json:"signature,omitempty"`
 }
 
-func digest(b []byte) string  { return fmt.Sprintf("%x", sha256.Sum256(b)) }
-func (f File) source() Source { return Source{f.URL, f.Revision, f.Version, digest(f.Data)} }
+func digest(b []byte) string { return fmt.Sprintf("%x", sha256.Sum256(b)) }
+func (f File) source() Source {
+	return Source{URL: f.URL, Revision: f.Revision, Version: f.Version, SHA256: digest(f.Data), Publisher: f.Publisher, Signature: f.Signature}
+}
 
 func relative(id string) string {
 	group, _, _ := strings.Cut(id, ".")
@@ -42,9 +46,10 @@ func readSource(root *os.Root, path string) (Source, error) {
 }
 
 type Update struct {
-	ID      string
-	Current Source
-	Next    File
+	ID       string
+	Current  Source
+	Next     File
+	rollback bool
 }
 
 func (u Update) Description() string {
@@ -64,7 +69,7 @@ func verify(root *os.Root, id string, expected Source) error {
 	if s != expected || digest(data) != s.SHA256 {
 		return fmt.Errorf("%s изменён локально, замена отменена", id)
 	}
-	return nil
+	return verifySignature(s.URL, data, s.Publisher, s.Signature)
 }
 
 func findNext(ctx context.Context, c *catalog.Catalog, cache map[string][]File, id string, s Source) (File, error) {
@@ -117,6 +122,10 @@ func Updates(ctx context.Context, dir string, c *catalog.Catalog, filter string)
 			failures = append(failures, fmt.Errorf("%s: %w", e.ID, err))
 			continue
 		}
+		if _, pin, pinned := strings.Cut(s.URL, "#"); pinned {
+			notes = append(notes, fmt.Sprintf("%s · зафиксирована ревизия %s", e.ID, pin))
+			continue
+		}
 		next, err := findNext(ctx, c, cache, e.ID, s)
 		if err != nil {
 			failures = append(failures, err)
@@ -128,7 +137,7 @@ func Updates(ctx context.Context, dir string, c *catalog.Catalog, filter string)
 		case !semver.IsValid(oldV) || !semver.IsValid(newV):
 			failures = append(failures, fmt.Errorf("%s: версия не соответствует SemVer", e.ID))
 		case semver.Compare(newV, oldV) > 0:
-			updates = append(updates, Update{e.ID, s, next})
+			updates = append(updates, Update{ID: e.ID, Current: s, Next: next})
 		case semver.Compare(newV, oldV) == 0 && digest(next.Data) != s.SHA256:
 			failures = append(failures, fmt.Errorf("%s: файл изменился без повышения версии", e.ID))
 		default:
@@ -146,6 +155,21 @@ func (u Update) Apply(dir string) error {
 	}
 	defer root.Close()
 	if err := verify(root, u.ID, u.Current); err != nil {
+		return err
+	}
+	if u.rollback {
+		old, _, err := backup(root, u.ID)
+		if err != nil {
+			return err
+		}
+		if old != u.Next.source() {
+			return fmt.Errorf("резервная копия изменилась после предварительного просмотра")
+		}
+	}
+	if u.Next.ID != u.ID || u.Next.URL != u.Current.URL {
+		return fmt.Errorf("подмена модуля или источника")
+	}
+	if err := verifySignature(u.Next.URL, u.Next.Data, u.Next.Publisher, u.Next.Signature); err != nil {
 		return err
 	}
 	path := relative(u.ID)
@@ -192,6 +216,9 @@ func writeNew(root *os.Root, path string, data []byte) error {
 
 // Track добавляет метаданные старой установки только при точном совпадении файла.
 func Track(dir string, f File, save bool) error {
+	if err := verifySignature(f.URL, f.Data, f.Publisher, f.Signature); err != nil {
+		return err
+	}
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		return err

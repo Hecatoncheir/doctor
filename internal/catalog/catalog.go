@@ -129,6 +129,23 @@ func (c *Catalog) load(ctx context.Context, files fs.FS, path string, builtin bo
 	return []*wasm.Module{m}, nil
 }
 
+// AddBundle вызывается только после сверки с SHA-256, встроенной в Doctor.
+func (c *Catalog) AddBundle(ctx context.Context, data []byte, source string) error {
+	modules, err := c.Engine.Bundle(ctx, data)
+	if err != nil {
+		return err
+	}
+	before := len(c.Entries)
+	for _, m := range modules {
+		if err := c.validate(m); err != nil {
+			c.Entries = c.Entries[:before]
+			return err
+		}
+		c.Entries = append(c.Entries, Entry{m, source, true})
+	}
+	return nil
+}
+
 func (c *Catalog) Directory(ctx context.Context, path string) {
 	if _, err := os.Stat(path); os.IsNotExist(err) {
 		return

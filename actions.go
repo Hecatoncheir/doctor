@@ -22,8 +22,8 @@ var version = "dev"
 type plan = maintenance.Plan
 
 type request struct {
-	Action string   `json:"action" jsonschema:"update, clean, install, track или settings"`
-	Target string   `json:"target" jsonschema:"update: self, modules, system, managers, flatpak, flatpak-system. clean: summary (только оценка), cache, yay, orphans, flatpak, flatpak-system. install: имя зависимости или URL Git. track: URL Git и один ID в names. settings: recommended, all, custom, theme, language, profiles, overrides, network, startup"`
+	Action string   `json:"action" jsonschema:"update, rollback, clean, install, track или settings"`
+	Target string   `json:"target" jsonschema:"rollback: modules и один ID в names. update: self, modules, system, managers, flatpak, flatpak-system. clean: summary (только оценка), cache, yay, orphans, flatpak, flatpak-system. install: имя зависимости, URL Git или official с профилем в names. track: URL Git и один ID в names. settings: recommended, all, custom, theme, language, profiles, overrides, network, startup"`
 	Names  []string `json:"names,omitempty" jsonschema:"Для startup режим quick, all, manual или custom с последующими ID проверок. Для profiles список ID, для overrides +ID или -ID, для network on или off. Имена для clean orphans, ID проверок для settings custom или один ID для update modules, settings theme или settings language"`
 }
 
@@ -43,9 +43,21 @@ func prepare(ctx context.Context, a *app.App, r request) (plan, error) {
 		default:
 			return system.Upgrade(ctx, r.Target)
 		}
+	case "rollback":
+		if r.Target != "modules" || len(r.Names) != 1 {
+			return plan{}, fmt.Errorf("укажите rollback modules и один ID")
+		}
+		u, err := repository.Rollback(ctx, a.Directory, a.Catalog, r.Names[0])
+		if err != nil {
+			return plan{}, err
+		}
+		return plan{Title: a.Style.Text("maintenance.rollback"), Details: []string{u.Description()}, Apply: func(context.Context) error { return u.Apply(a.Directory) }}, nil
 	case "clean":
 		return system.Clean(ctx, r.Target, r.Names)
 	case "install":
+		if r.Target == "official" {
+			return officialPlan(a, r.Names)
+		}
 		if len(r.Names) != 0 {
 			return plan{}, fmt.Errorf("укажите одну программу или URL")
 		}
@@ -200,6 +212,11 @@ func gitPlan(ctx context.Context, a *app.App, url string) (plan, error) {
 		return plan{}, err
 	}
 	details := []string{url, files[0].Revision, a.Directory}
+	if files[0].Publisher != "" {
+		details = append(details, "Ed25519 · "+files[0].Publisher)
+	} else {
+		details = append(details, a.Style.Text("git.unsigned"))
+	}
 	for _, f := range files {
 		details = append(details, fmt.Sprintf("%s · %s · %s", f.ID, f.Version, f.Name))
 	}

@@ -7,7 +7,7 @@ SDK_SOURCES := sdk/go.mod $(wildcard sdk/*.go sdk/protocol/*.go)
 build: builtin/official.wasm
 	go build -trimpath -ldflags="$(LDFLAGS)" -o doctor .
 minimal:
-	go build -trimpath -ldflags="$(LDFLAGS)" -tags minimal -o doctor-minimal .
+	go build -trimpath -ldflags="$(LDFLAGS) -X main.officialDigest=$(OFFICIAL_SHA256)" -tags minimal -o doctor-minimal .
 modules: $(MODULES) builtin/official.wasm
 builtin/official.wasm: $(wildcard modules/*/*.go internal/gpucheck/*.go internal/facts/*.go internal/mountcheck/*.go internal/cmd/bundle/*.go) $(SDK_SOURCES) go.mod
 	@mkdir -p builtin
@@ -20,6 +20,7 @@ builtin/%.wasm: modules/%/*.go $(SDK_SOURCES) go.mod
 	GOOS=wasip1 GOARCH=wasm go build -trimpath -ldflags="-s -w" -o $@ ./modules/$*
 test: modules test-sdk
 	go test ./...
+	go test -tags minimal . -run '^TestMinimalDownload$$'
 test-sdk:
 	cd sdk && GOWORK=off go test ./...
 vet: modules

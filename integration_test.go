@@ -155,7 +155,31 @@ func TestGit(t *testing.T) {
 	if updates[0].Apply(a.Directory) == nil {
 		t.Fatal("план применён повторно")
 	}
-
+	rq := request{Action: "rollback", Target: "modules", Names: []string{"example.hello"}}
+	rollback, err := prepare(t.Context(), a, rq)
+	if err != nil || rollback.Apply == nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(local+".bak", []byte("changed"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if rollback.Apply(t.Context()) == nil {
+		t.Fatal("заменена повреждённая копия")
+	}
+	if err = os.WriteFile(local+".bak", blob, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err = rollback.Apply(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	for f, want := range map[string][]byte{local: blob, local + ".bak": next} {
+		if data, err := os.ReadFile(f); err != nil || !bytes.Equal(data, want) {
+			t.Fatal(f, err)
+		}
+	}
+	if rollback.Apply(t.Context()) == nil {
+		t.Fatal("повторный откат по старому плану")
+	}
 }
 
 func TestRecommendation(t *testing.T) {

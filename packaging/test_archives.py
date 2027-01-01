@@ -26,6 +26,7 @@ class ArchivesTest(unittest.TestCase):
                         (dist / name).write_text(name)
                 (dist / f"Doctor-{tag}-linux-{arch}.run").write_bytes(b"setup")
                 (dist / f"Doctor-{tag}-windows-{arch}-setup.exe").write_bytes(b"setup")
+            (dist / "official.wasm").write_bytes(b"wasm")
             (dist / f"Doctor-{tag}-macos-universal.dmg").write_bytes(b"setup")
             build(tag, dist, root)
             check_assets(tag, dist)
