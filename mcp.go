@@ -9,10 +9,17 @@ import (
 	"sync"
 	"time"
 
+	protocol "github.com/Hecatoncheir/doctor/sdk/protocol"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
+type outcome struct {
+	Status string           `json:"status"`
+	Result *protocol.Result `json:"result,omitempty"`
+}
+
 type pending struct {
+	result  *protocol.Result
 	mu      sync.Mutex
 	token   string
 	expires time.Time
@@ -33,6 +40,7 @@ type approval struct {
 func (p *pending) issue(v plan) preview {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	p.result = v.Result
 	p.token = ""
 	p.apply = nil
 	if v.Apply == nil {
@@ -44,22 +52,23 @@ func (p *pending) issue(v plan) preview {
 	return preview{v, p.token, p.expires.UTC().Format(time.RFC3339)}
 }
 
-func (p *pending) execute(ctx context.Context, in approval) (string, error) {
+func (p *pending) execute(ctx context.Context, in approval) (outcome, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.apply == nil || p.token != in.Token || time.Now().After(p.expires) {
-		return "", fmt.Errorf("план устарел или неизвестен. Запросите новый план")
+		return outcome{}, fmt.Errorf("план устарел или неизвестен. Запросите новый план")
 	}
-	run := p.apply
+	run, result := p.apply, p.result
+	p.result = nil
 	p.apply = nil
 	p.token = ""
 	if !in.Confirm {
-		return "отменено", nil
+		return outcome{Status: "отменено"}, nil
 	}
 	if err := run(ctx); err != nil {
-		return "", err
+		return outcome{}, err
 	}
-	return "выполнено", nil
+	return outcome{Status: "выполнено", Result: result}, nil
 }
 
 // Системные диалоги никогда не используют транспорт MCP для запроса пароля.
@@ -129,7 +138,7 @@ func newServer() *mcp.Server {
 			if err != nil {
 				return nil, nil, err
 			}
-			return nil, map[string]string{"status": status}, nil
+			return nil, status, nil
 		})
 	return srv
 }

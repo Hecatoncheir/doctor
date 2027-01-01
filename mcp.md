@@ -46,6 +46,7 @@ args = ["mcp"]
 | `settings` | `theme`, `language` | Один ID из `doctor_list.appearance.themes` или `doctor_list.appearance.languages` |
 | `install` | URL Git, недостающая зависимость, `git`, `checkupdates` или `paccache` | — |
 | `install` | `official` в минимальной сборке выпуска | Пустой список, один ID профиля, `recommended` или `all` |
+| `inspect` | `memory.modules` или точный ID совместимой проверки | Без аргументов. Разовое чтение SMBIOS в Linux через `sudo -n`. После подтверждения `doctor_apply` возвращает `result`. При отсутствии действующего доступа sudo команда завершается ошибкой без запроса пароля |
 | `rollback` | `modules` | Один ID установленного модуля с резервной копией |
 | `track` | URL исходного репозитория | Один ID ранее установленной проверки |
 | `update` | `self`, `system`, `managers`, `flatpak`, `flatpak-system` | — |

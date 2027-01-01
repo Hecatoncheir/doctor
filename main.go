@@ -19,7 +19,7 @@ import (
 
 func printHelp() {
 	t := baseApp().Style.Text
-	for _, key := range []string{"title", "", "tui", "settings", "monitor", "profiles", "list", "check", "all", "storage", "recommendations", "install", "git", "official", "", "track", "rollback", "version", "mcp", "updates", "update", "self", "clean", "dry", "", "directory"} {
+	for _, key := range []string{"title", "", "tui", "settings", "monitor", "profiles", "list", "check", "all", "storage", "recommendations", "install", "git", "official", "", "track", "rollback", "inspect", "version", "mcp", "updates", "update", "self", "clean", "dry", "", "directory"} {
 		if key == "" {
 			fmt.Println()
 			continue
@@ -137,7 +137,7 @@ func run(ctx context.Context, args []string) (int, error) {
 		}
 		fmt.Println(variant, version)
 		return 0, nil
-	case "updates", "update", "self-update", "clean", "rollback":
+	case "updates", "update", "self-update", "clean", "rollback", "inspect":
 		return 0, maintenanceCLI(ctx, args, asJSON)
 	}
 	if len(args) >= 2 && args[0] == "install" && args[1] == "official" {

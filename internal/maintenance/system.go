@@ -14,9 +14,11 @@ import (
 
 	"github.com/Hecatoncheir/doctor/internal/packages"
 	"github.com/Hecatoncheir/doctor/internal/presentation"
+	p "github.com/Hecatoncheir/doctor/sdk/protocol"
 )
 
 type Plan struct {
+	Result   *p.Result                   `json:"-"`
 	Cleanup  *Cleanup                    `json:"cleanup,omitempty"`
 	Warnings map[string]string           `json:"warnings,omitempty"`
 	Title    string                      `json:"title"`

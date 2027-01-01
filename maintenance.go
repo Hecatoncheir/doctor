@@ -34,6 +34,12 @@ func showPlan(ctx context.Context, p plan, preview, asJSON bool, style presentat
 	if err := p.Apply(ctx); err != nil {
 		return err
 	}
+	if p.Result != nil {
+		fmt.Println(p.Result.Status, ui.Clean(p.Result.Message))
+		for _, detail := range p.Result.Details {
+			fmt.Println("  " + ui.Clean(detail))
+		}
+	}
 	fmt.Println(style.Text("done"))
 	return nil
 }
@@ -61,7 +67,7 @@ func maintenanceCLI(ctx context.Context, args []string, asJSON bool) error {
 	r := request{args[0], args[1], args[2:]}
 	// Системным операциям не требуется загружать сторонние WASM.
 	a := baseApp()
-	if (r.Action == "update" || r.Action == "rollback") && r.Target == "modules" {
+	if r.Action == "inspect" || (r.Action == "update" || r.Action == "rollback") && r.Target == "modules" {
 		var err error
 		a, err = openApp(ctx)
 		if err != nil {
@@ -88,6 +94,12 @@ func maintenanceUI(ctx context.Context, a *app.App) error {
 		officialIndex = len(labels)
 		labels = append(labels, t("official.download"))
 	}
+	inspectIndex := -1
+	sources := inspectable(a)
+	if len(sources) > 0 {
+		inspectIndex = len(labels)
+		labels = append(labels, t("maintenance.inspect"))
+	}
 	backups := repository.Backups(a.Directory, a.Catalog)
 	if len(backups) > 0 {
 		labels = append(labels, t("maintenance.rollback"))
@@ -110,6 +122,12 @@ func maintenanceUI(ctx context.Context, a *app.App) error {
 	var r request
 	if i == officialIndex {
 		r = request{Action: "install", Target: "official"}
+	} else if i == inspectIndex {
+		ids, err := ui.Choose(a.Style, t("maintenance.inspect"), nil, options(sources...), false)
+		if err != nil || len(ids) == 0 {
+			return err
+		}
+		r = request{Action: "inspect", Target: sources[ids[0]]}
 	} else if i >= len(targets) {
 		ids, err := ui.Choose(a.Style, t("maintenance.rollback"), nil, options(backups...), false)
 		if err != nil || len(ids) == 0 {

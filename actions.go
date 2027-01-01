@@ -22,8 +22,8 @@ var version = "dev"
 type plan = maintenance.Plan
 
 type request struct {
-	Action string   `json:"action" jsonschema:"update, rollback, clean, install, track или settings"`
-	Target string   `json:"target" jsonschema:"rollback: modules и один ID в names. update: self, modules, system, managers, flatpak, flatpak-system. clean: summary (только оценка), cache, yay, orphans, flatpak, flatpak-system. install: имя зависимости, URL Git или official с профилем в names. track: URL Git и один ID в names. settings: recommended, all, custom, theme, language, profiles, overrides, network, startup"`
+	Action string   `json:"action" jsonschema:"inspect, update, rollback, clean, install, track или settings"`
+	Target string   `json:"target" jsonschema:"inspect: точный ID проверки SMBIOS. rollback: modules и один ID в names. update: self, modules, system, managers, flatpak, flatpak-system. clean: summary (только оценка), cache, yay, orphans, flatpak, flatpak-system. install: имя зависимости, URL Git или official с профилем в names. track: URL Git и один ID в names. settings: recommended, all, custom, theme, language, profiles, overrides, network, startup"`
 	Names  []string `json:"names,omitempty" jsonschema:"Для startup режим quick, all, manual или custom с последующими ID проверок. Для profiles список ID, для overrides +ID или -ID, для network on или off. Имена для clean orphans, ID проверок для settings custom или один ID для update modules, settings theme или settings language"`
 }
 
@@ -31,6 +31,8 @@ func prepare(ctx context.Context, a *app.App, r request) (plan, error) {
 	system := maintenance.New(a.Manager)
 	system.Style = a.Style
 	switch r.Action {
+	case "inspect":
+		return inspectPlan(a, r)
 	case "update":
 		if len(r.Names) > 0 && r.Target != "modules" {
 			return plan{}, fmt.Errorf("точечное обновление системных пакетов не поддерживается")
