@@ -140,7 +140,7 @@ func run(ctx context.Context, args []string) (int, error) {
 		if len(args) != 1 || asJSON {
 			return 2, fmt.Errorf("doctor desktop")
 		}
-		return 0, desktop.Serve(ctx, os.Stdin, os.Stdout, desktopCheck)
+		return 0, desktop.Serve(ctx, os.Stdin, os.Stdout, desktopCheck, desktopAppearance)
 	case "service":
 		if len(args) != 1 || asJSON {
 			return 2, fmt.Errorf("doctor service")

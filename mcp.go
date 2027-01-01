@@ -121,13 +121,15 @@ func serverWithState(changes bool, state *pending) *mcp.Server {
 	srv := mcp.NewServer(&mcp.Implementation{Name: "doctor", Version: version}, nil)
 
 	mcp.AddTool(srv, &mcp.Tool{Name: "doctor_background", Description: "Показать состояние пользовательского таймера Doctor."}, func(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, any, error) {
-		status := background.New(baseApp().Config).Status(ctx)
+		a := baseApp()
+		t := a.Style.Text
+		status := background.New(a.Config).Status(ctx)
 		if status["active"] {
 			observeTarget(ctx, "active")
 		} else {
 			observeTarget(ctx, "inactive")
 		}
-		observeSummary(ctx, fmt.Sprintf("Поддержка · %t     Установлен · %t     Активен · %t", status["supported"], status["installed"], status["active"]))
+		observeSummary(ctx, fmt.Sprintf("%s · %t     %s · %t     %s · %t", t("desktop.supported"), status["supported"], t("desktop.installed"), status["installed"], t("desktop.active"), status["active"]))
 		return nil, status, nil
 	})
 	mcp.AddTool(srv, &mcp.Tool{Name: "doctor_journal", Description: "Показать последние операции обслуживания без запуска команд."}, func(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, any, error) {
@@ -143,9 +145,10 @@ func serverWithState(changes bool, state *pending) *mcp.Server {
 		observeTarget(ctx, q.View)
 		out, err := readHistory(ctx, a, q)
 		observeCount(ctx, len(out.List)+len(out.Hourly)+len(out.Rows)+len(out.Diff))
-		observeSummary(ctx, fmt.Sprintf("Отчётов · %d    Замеров · %d    Ручных снимков · %d", out.Info.Reports, out.Info.Samples, out.Info.Manual))
+		t := a.Style.Text
+		observeSummary(ctx, fmt.Sprintf("%s · %d    %s · %d    %s · %d", t("desktop.reports"), out.Info.Reports, t("desktop.samples"), out.Info.Samples, t("desktop.snapshots"), out.Info.Manual))
 		for _, v := range out.List {
-			observeSummary(ctx, fmt.Sprintf("№%d    %s    Проверок · %d", v.ID, label(v.Kind), v.Count))
+			observeSummary(ctx, fmt.Sprintf("№%d    %s    %s · %d", v.ID, label(v.Kind), t("desktop.checkCount"), v.Count))
 		}
 		return nil, out, err
 	})
@@ -173,7 +176,7 @@ func serverWithState(changes bool, state *pending) *mcp.Server {
 			if !changes {
 				a.Settings.History.Enabled = false
 			}
-			report := a.RunWithProgress(ctx, q.Target, progress(ctx, q.Target))
+			report := a.RunWithProgress(ctx, q.Target, progress(ctx, q.Target, a.Style.Text("desktop.checkError")))
 			observeErrors(ctx, report.Errors)
 			return nil, report, nil
 		})
@@ -186,7 +189,7 @@ func serverWithState(changes bool, state *pending) *mcp.Server {
 		if !changes {
 			a.Settings.History.Enabled = false
 		}
-		d, err := a.Diagnose(ctx, in.Symptom, progress(ctx, in.Symptom))
+		d, err := a.Diagnose(ctx, in.Symptom, progress(ctx, in.Symptom, a.Style.Text("desktop.checkError")))
 		observeErrors(ctx, d.Errors)
 		observeSummary(ctx, d.Scenario.Name)
 		for _, h := range d.Hypotheses {

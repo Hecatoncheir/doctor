@@ -16,15 +16,16 @@ import (
 )
 
 type Settings struct {
-	History  history.Policy  `json:"history,omitzero"`
-	Startup  string          `json:"startup,omitempty"`
-	Auto     []string        `json:"auto,omitempty"`
-	Profiles []string        `json:"profiles,omitempty"`
-	Network  bool            `json:"network,omitempty"`
-	All      bool            `json:"all"`
-	Selected map[string]bool `json:"selected,omitempty"`
-	Theme    string          `json:"theme,omitempty"`
-	Language string          `json:"language,omitempty"`
+	DesktopMode string          `json:"desktopMode,omitempty"`
+	History     history.Policy  `json:"history,omitzero"`
+	Startup     string          `json:"startup,omitempty"`
+	Auto        []string        `json:"auto,omitempty"`
+	Profiles    []string        `json:"profiles,omitempty"`
+	Network     bool            `json:"network,omitempty"`
+	All         bool            `json:"all"`
+	Selected    map[string]bool `json:"selected,omitempty"`
+	Theme       string          `json:"theme,omitempty"`
+	Language    string          `json:"language,omitempty"`
 }
 
 func (s Settings) Enabled(e catalog.Entry) bool {

@@ -277,15 +277,15 @@ class SensorTable extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Показания датчиков', style: heading.copyWith(fontSize: 19)),
+        Text(context.t('sensors'), style: heading.copyWith(fontSize: 19)),
         const SizedBox(height: 16),
-        for (final m in channels) sensor(c, m),
+        for (final m in channels) sensor(context, c, m),
         const Divider(height: 28),
       ],
     );
   }
 
-  Widget sensor(ColorScheme c, pb.Metric m) {
+  Widget sensor(BuildContext context, ColorScheme c, pb.Metric m) {
     final max = metric(row, '${m.key}.limit');
     final critical = metric(row, '${m.key}.critical');
     final estimate = metric(row, '${m.key}.advisory');
@@ -295,13 +295,13 @@ class SensorTable extends StatelessWidget {
     final color = critical != null && m.value >= critical
         ? c.error
         : hot
-        ? amber
+        ? c.tertiary
         : c.primary;
     final title = max != null
-        ? 'Порог датчика'
+        ? context.t('limit')
         : estimate != null
-        ? 'Ориентир Doctor'
-        : 'Критический порог';
+        ? context.t('advisory')
+        : context.t('critical');
     return Padding(
       padding: const EdgeInsets.only(bottom: 13),
       child: Row(
@@ -334,7 +334,7 @@ class SensorTable extends StatelessWidget {
           SizedBox(
             width: 84,
             child: Tooltip(
-              message: threshold == null ? 'Порог неизвестен' : title,
+              message: threshold == null ? context.t('noLimit') : title,
               child: Text(
                 threshold == null
                     ? '—'

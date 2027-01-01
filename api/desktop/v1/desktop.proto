@@ -5,6 +5,7 @@ option go_package = "github.com/Hecatoncheir/doctor/internal/desktop/v1;desktopv
 
 // Все методы доступны только в локальном сеансе пользователя.
 service Desktop {
+  rpc Appearance(AppearanceRequest) returns (AppearanceSettings);
   rpc Watch(Cursor) returns (stream Event);
   rpc Publish(Event) returns (Ack);
   rpc Check(CheckRequest) returns (stream Reading);
@@ -72,4 +73,23 @@ message Metric {
   string label = 2;
   double value = 3;
   string unit = 4;
+}
+
+// Пустой запрос читает настройки. Изменения принимает только владелец окна.
+message AppearanceRequest {
+  string owner = 1;
+  string language = 2;
+  string theme = 3;
+  string mode = 4;
+}
+
+message AppearanceSettings {
+  string language = 1;
+  string theme = 2;
+  string mode = 3;
+  map<string, string> languages = 4;
+  map<string, string> themes = 5;
+  map<string, string> colors = 6;
+  map<string, string> messages = 7;
+  repeated string warnings = 8;
 }

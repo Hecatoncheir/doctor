@@ -19,7 +19,12 @@ import (
 const capacity = 256
 
 type CheckFunc func(context.Context, *pb.CheckRequest, func(*pb.Reading) error) error
+type AppearanceFunc func(*pb.AppearanceRequest) (*pb.AppearanceSettings, error)
+
 type server struct {
+	owner      string
+	settingsMu sync.Mutex
+	appearance AppearanceFunc
 	pb.UnimplementedDesktopServer
 	check    CheckFunc
 	instance string
@@ -100,16 +105,33 @@ func (s *server) Check(q *pb.CheckRequest, stream grpc.ServerStreamingServer[pb.
 	return s.check(stream.Context(), q, stream.Send)
 }
 
-// Стандартный ввод служит сигналом жизни владельца. Адрес передаётся по stdout один раз.
-func Serve(ctx context.Context, in io.Reader, out io.Writer, check CheckFunc) error {
+func (s *server) Appearance(_ context.Context, q *pb.AppearanceRequest) (*pb.AppearanceSettings, error) {
+	if q.Language != "" || q.Theme != "" || q.Mode != "" {
+		if s.owner == "" || q.Owner != s.owner {
+			return nil, status.Error(codes.PermissionDenied, "изменять оформление может только владелец окна")
+		}
+		s.settingsMu.Lock()
+		defer s.settingsMu.Unlock()
+	}
+	if s.appearance == nil {
+		return nil, status.Error(codes.Unimplemented, "оформление недоступно")
+	}
+	return s.appearance(q)
+}
+
+// Через stdout дочернего процесса окно получает адрес и ключ записи настроек.
+func Serve(ctx context.Context, in io.Reader, out io.Writer, check CheckFunc, appearance AppearanceFunc) error {
 	l, release, err := listen()
 	if err != nil {
 		return err
 	}
 	defer release()
 	srv := grpc.NewServer(grpc.MaxRecvMsgSize(128 << 10))
-	pb.RegisterDesktopServer(srv, newServer(check))
-	if _, err = fmt.Fprintln(out, l.Addr().String()); err != nil {
+	service := newServer(check)
+	service.appearance = appearance
+	service.owner = rand.Text()
+	pb.RegisterDesktopServer(srv, service)
+	if _, err = fmt.Fprintf(out, "%s\n%s\n", l.Addr().String(), service.owner); err != nil {
 		return err
 	}
 	ctx, cancel := context.WithCancel(ctx)

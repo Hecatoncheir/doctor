@@ -1,31 +1,17 @@
 part of 'main.dart';
 
 enum Resource {
-  cpu('cpu.usage', 'Процессор', 'Загрузка процессора', Icons.memory, mint, 2),
+  cpu('cpu.usage', 'cpu', 'cpuTitle', Icons.memory, mint, 2),
   ram(
     'system.memory',
-    'Память',
-    'Использование памяти',
+    'ram',
+    'ramTitle',
     Icons.view_week_outlined,
     Color(0xffb299ff),
     2,
   ),
-  gpu(
-    'gpu.usage',
-    'Видеокарта',
-    'Загрузка видеокарты',
-    Icons.developer_board,
-    blue,
-    3,
-  ),
-  disk(
-    'storage.space',
-    'Диск',
-    'Системный раздел',
-    Icons.storage_rounded,
-    amber,
-    30,
-  );
+  gpu('gpu.usage', 'gpu', 'gpuTitle', Icons.developer_board, blue, 3),
+  disk('storage.space', 'disk', 'diskTitle', Icons.storage_rounded, amber, 30);
 
   const Resource(
     this.id,
@@ -39,7 +25,13 @@ enum Resource {
   final IconData icon;
   final Color tint;
   final int interval;
-  Color color(ColorScheme c) => c.brightness == Brightness.dark
+  Color color(ColorScheme c) => this == Resource.cpu
+      ? c.primary
+      : this == Resource.disk
+      ? c.tertiary
+      : this == Resource.ram
+      ? c.secondary
+      : c.brightness == Brightness.dark
       ? tint
       : Color.lerp(tint, Colors.black, .36)!;
 }
@@ -93,7 +85,7 @@ class ResourceCards extends StatelessWidget {
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        r.name,
+                        context.t(r.name),
                         style: TextStyle(
                           color: c.onSurfaceVariant,
                           fontWeight: FontWeight.w700,
@@ -126,7 +118,7 @@ class ResourceCards extends StatelessWidget {
                             ),
                             TextSpan(
                               text: ram
-                                  ? ' / ${decimal(capacity)} ГиБ'
+                                  ? ' / ${decimal(capacity)} ${context.t("gib")}'
                                   : value != null
                                   ? ' %'
                                   : '',
@@ -149,10 +141,10 @@ class ResourceCards extends StatelessWidget {
                           alignment: Alignment.centerLeft,
                           child: Text(
                             row == null
-                                ? 'Вне профиля'
+                                ? context.t('outside')
                                 : row.status == 'MANUAL'
-                                ? 'По запросу'
-                                : 'Нет данных',
+                                ? context.t('manual')
+                                : context.t('noData'),
                             style: TextStyle(color: c.onSurfaceVariant),
                           ),
                         )
@@ -166,7 +158,7 @@ class ResourceCards extends StatelessWidget {
                               FittedBox(
                                 fit: BoxFit.scaleDown,
                                 child: Text(
-                                  '${decimal(free)} ГиБ свободно',
+                                  '${decimal(free)} ${context.t("gib")} ${context.t("free")}',
                                   style: TextStyle(
                                     color: c.onSurfaceVariant,
                                     fontSize: 13,
@@ -233,12 +225,18 @@ class _MonitorState extends State<Monitor> {
                   runSpacing: 10,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Text(r.title, style: heading.copyWith(fontSize: 23)),
+                    Text(
+                      context.t(r.title),
+                      style: heading.copyWith(fontSize: 23),
+                    ),
                     SegmentedButton<int>(
                       showSelectedIcon: false,
                       segments: [
                         for (final n in [1, 5, 15])
-                          ButtonSegment(value: n, label: Text('$n мин')),
+                          ButtonSegment(
+                            value: n,
+                            label: Text('$n ${context.t("min")}'),
+                          ),
                       ],
                       selected: {minutes},
                       onSelectionChanged: (v) =>
@@ -252,16 +250,17 @@ class _MonitorState extends State<Monitor> {
                 spacing: 20,
                 children: [
                   Text(
-                    '●   ${r.name} · ${value == null ? "—" : "${decimal(value)} %"}',
+                    '●   ${context.t(r.name)} · ${value == null ? "—" : "${decimal(value)} %"}',
                     style: TextStyle(color: color, fontWeight: FontWeight.w700),
                   ),
                   Text(
-                    session.liveError ??
-                        (session.paused
-                            ? 'На паузе'
-                            : interval > 0
-                            ? 'Интервал замеров · $interval с'
-                            : 'Нет активных замеров'),
+                    session.liveError != null
+                        ? context.t(session.liveError!)
+                        : (session.paused
+                              ? context.t('paused')
+                              : interval > 0
+                              ? '${context.t("interval")} · $interval ${context.t("seconds")}'
+                              : context.t('inactive')),
                     style: TextStyle(color: c.onSurfaceVariant),
                   ),
                 ],
@@ -277,12 +276,12 @@ class _MonitorState extends State<Monitor> {
                       Center(
                         child: Text(
                           row == null
-                              ? 'Проверка вне профиля. Выберите её в настройках Doctor.'
+                              ? context.t('selectProfile')
                               : row.status == 'MANUAL'
-                              ? 'Отключён автоматический запуск'
+                              ? context.t('autoOff')
                               : value == null
-                              ? 'Нет доступных показаний'
-                              : 'Ожидаем замеры…',
+                              ? context.t('noReadings')
+                              : context.t('waiting'),
                           textAlign: TextAlign.center,
                         ),
                       ),
@@ -298,22 +297,19 @@ class _MonitorState extends State<Monitor> {
           children: [
             Expanded(
               child: Text(
-                'Другие показатели',
+                context.t('other'),
                 style: heading.copyWith(fontSize: 21),
               ),
             ),
             if (session.rows.containsKey(r.id))
               TextButton(
                 onPressed: () => widget.open(r.id),
-                child: const Text('К проверке  →'),
+                child: Text('${context.t("toCheck")}  →'),
               ),
           ],
         ),
         const SizedBox(height: 10),
-        if (others.isEmpty)
-          const Text(
-            'Здесь появятся дополнительные метрики выбранного профиля.',
-          ),
+        if (others.isEmpty) Text(context.t('otherHint')),
         LayoutBuilder(
           builder: (_, box) => Wrap(
             spacing: 14,
@@ -354,7 +350,7 @@ class _MonitorState extends State<Monitor> {
         onTap: () => widget.open(item.id),
         leading: Icon(
           temp ? Icons.thermostat : Icons.speed,
-          color: warning(item) ? amber : c.primary,
+          color: warning(item) ? c.tertiary : c.primary,
         ),
         title: Text(item.name, maxLines: 2, overflow: TextOverflow.ellipsis),
         trailing: Text('${decimal(m.value)} ${m.unit}', style: mono),

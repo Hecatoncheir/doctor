@@ -135,7 +135,7 @@ func observeTarget(ctx context.Context, target string) {
 		a.event.Target = label(target)
 	}
 }
-func progress(ctx context.Context, target string) func(app.Report) {
+func progress(ctx context.Context, target, checkError string) func(app.Report) {
 	a := observing(ctx)
 	if a == nil {
 		return nil
@@ -151,7 +151,7 @@ func progress(ctx context.Context, target string) func(app.Report) {
 		e.Status = labelStatus(row.Status)
 		e.Reading = reading(row)
 		if row.Status == "ERROR" {
-			e.Reading.Message = "Ошибка выполнения проверки"
+			e.Reading.Message = checkError
 			e.Reading.Details = nil
 		}
 		if proto.Size(e) > 120<<10 {

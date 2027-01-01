@@ -56,7 +56,7 @@ void main() {
         start('doctor_journal', replay: true);
         await tester.pumpAndSettle();
         expect(find.text('Замер MCP'), findsOneWidget);
-        for (final tool in names.keys.where((v) => v != 'doctor_check')) {
+        for (final tool in tools.where((v) => v != 'doctor_check')) {
           start(tool, target: tool == 'doctor_explain' ? 'storage.space' : '');
           await tester.pumpAndSettle();
           expect(

@@ -7,6 +7,8 @@ import 'package:flutter_svg/flutter_svg.dart';
 
 import 'generated/desktop.pb.dart' as pb;
 import 'session.dart';
+import 'generated/fallback.dart';
+part 'settings.dart';
 part 'overview.dart';
 part 'activity.dart';
 part 'checks.dart';
@@ -40,10 +42,11 @@ bool warning(pb.Reading r) =>
     const {'WARN', 'CRITICAL', 'FAIL', 'ERROR'}.contains(r.status);
 
 enum Page {
-  overview('Обзор', Icons.grid_view_rounded),
-  checks('Проверки', Icons.fact_check_outlined),
-  monitor('Мониторинг', Icons.monitor_heart_outlined),
-  agent('Действия MCP', Icons.terminal_rounded);
+  overview('overview', Icons.grid_view_rounded),
+  checks('checks', Icons.fact_check_outlined),
+  monitor('monitor', Icons.monitor_heart_outlined),
+  agent('agent', Icons.terminal_rounded),
+  settings('settings', Icons.settings_outlined);
 
   const Page(this.label, this.icon);
   final String label;
@@ -59,16 +62,16 @@ class DoctorApp extends StatefulWidget {
 
 class _DoctorAppState extends State<DoctorApp> {
   late final session = widget.session ?? (DoctorSession()..connect());
-  var mode = ThemeMode.system;
+
   @override
   void dispose() {
     if (widget.session == null) session.dispose();
     super.dispose();
   }
 
-  ThemeData theme(bool dark) {
+  ThemeData theme(bool dark, pb.AppearanceSettings settings) {
     final accent = dark ? mint : const Color(0xff007558);
-    final scheme =
+    var scheme =
         ColorScheme.fromSeed(
           seedColor: accent,
           brightness: dark ? Brightness.dark : Brightness.light,
@@ -84,13 +87,47 @@ class _DoctorAppState extends State<DoctorApp> {
               ? const Color(0xff243248)
               : const Color(0xffdce4ef),
         );
+    var background = dark ? const Color(0xff0a101c) : const Color(0xfff4f7fb);
+    final palette = settings.colors;
+    if (settings.theme != 'doctor' && palette.isNotEmpty) {
+      Color color(String key) =>
+          Color(int.parse(palette[key]!.substring(1), radix: 16) | 0xff000000);
+      final bg = color('background');
+      final light = Color.lerp(Colors.white, color('text'), .32)!;
+      background = dark ? bg : light;
+      Color ink(String key) =>
+          dark ? color(key) : Color.lerp(color(key), bg, .54)!;
+      final primary = ink('accent');
+      scheme = scheme.copyWith(
+        primary: primary,
+        onPrimary: primary.computeLuminance() > .4
+            ? Colors.black
+            : Colors.white,
+        surface: dark
+            ? Color.lerp(bg, color('text'), .065)
+            : Color.lerp(light, Colors.white, .6),
+        onSurface: dark ? color('text') : bg,
+        onSurfaceVariant: ink('muted'),
+        outlineVariant: Color.lerp(
+          background,
+          color('border'),
+          dark ? .84 : .35,
+        ),
+        error: ink('error'),
+        tertiary: ink('warning'),
+        secondary: ink('meter'),
+      );
+    } else {
+      scheme = scheme.copyWith(
+        tertiary: dark ? amber : Colors.orange.shade900,
+        secondary: dark ? const Color(0xffb299ff) : const Color(0xff7357ad),
+      );
+    }
     return ThemeData(
       colorScheme: scheme,
       fontFamily: 'NunitoSans',
       fontFamilyFallback: const ['NunitoSansRu'],
-      scaffoldBackgroundColor: dark
-          ? const Color(0xff0a101c)
-          : const Color(0xfff4f7fb),
+      scaffoldBackgroundColor: background,
       dividerColor: scheme.outlineVariant,
       listTileTheme: const ListTileThemeData(shape: rowShape),
       filledButtonTheme: FilledButtonThemeData(
@@ -106,16 +143,24 @@ class _DoctorAppState extends State<DoctorApp> {
   }
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    title: 'Doctor',
-    debugShowCheckedModeBanner: false,
-    themeMode: mode,
-    theme: theme(false),
-    darkTheme: theme(true),
-    home: Workspace(
-      session: session,
-      toggle: (dark) =>
-          setState(() => mode = dark ? ThemeMode.light : ThemeMode.dark),
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: session.appearance,
+    builder: (_, a, _) => _Words(
+      a,
+      child: MaterialApp(
+        title: 'Doctor',
+        debugShowCheckedModeBanner: false,
+        themeMode: ThemeMode.values.firstWhere(
+          (mode) => mode.name == a.mode,
+          orElse: () => ThemeMode.system,
+        ),
+        theme: theme(false, a),
+        darkTheme: theme(true, a),
+        home: Workspace(
+          session: session,
+          toggle: (dark) => session.configure(mode: dark ? 'light' : 'dark'),
+        ),
+      ),
     ),
   );
 }
@@ -156,7 +201,7 @@ class _WorkspaceState extends State<Workspace> {
     if (observed == session.revision) return;
     observed = session.revision;
     final e = session.events.first;
-    if (!followEnabled || e.replayed || !names.containsKey(e.tool)) return;
+    if (!followEnabled || e.replayed || !tools.contains(e.tool)) return;
     final id = operationId(e);
     if (e.phase == pb.Event_Phase.STARTED) {
       setState(() {
@@ -183,6 +228,7 @@ class _WorkspaceState extends State<Workspace> {
 
   void go(Page dest, [String? id]) => setState(() {
     following = null;
+    if (dest == Page.settings) session.configure();
     page = dest;
     selected = id;
     seen = session.revision;
@@ -230,11 +276,12 @@ class _WorkspaceState extends State<Workspace> {
             ],
           ),
           const SizedBox(height: 44),
-          for (final dest in Page.values)
+          for (final dest in Page.values) ...[
+            if (dest == Page.settings) const Spacer(),
             Padding(
               padding: const EdgeInsets.only(bottom: 7),
               child: Tooltip(
-                message: dest.label,
+                message: context.t(dest.label),
                 child: Material(
                   color: page == dest
                       ? c.primary.withValues(alpha: .12)
@@ -266,7 +313,7 @@ class _WorkspaceState extends State<Workspace> {
                             const SizedBox(width: 13),
                             Expanded(
                               child: Text(
-                                dest.label,
+                                context.t(dest.label),
                                 style: TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w700,
@@ -284,11 +331,11 @@ class _WorkspaceState extends State<Workspace> {
                 ),
               ),
             ),
-          const Spacer(),
+          ],
           const Divider(),
           const SizedBox(height: 14),
           Tooltip(
-            message: 'Локальный gRPC',
+            message: context.t('local'),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -301,7 +348,9 @@ class _WorkspaceState extends State<Workspace> {
                   const SizedBox(width: 10),
                   Flexible(
                     child: Text(
-                      session.online ? 'Ядро подключено' : 'Нет связи',
+                      session.online
+                          ? context.t('connected')
+                          : context.t('offline'),
                       style: TextStyle(color: c.onSurfaceVariant),
                     ),
                   ),
@@ -318,6 +367,7 @@ class _WorkspaceState extends State<Workspace> {
       ? null
       : session.events.where((e) => operationId(e) == following).firstOrNull;
   Widget content() => switch (page) {
+    Page.settings => AppearancePage(session),
     Page.overview => Overview(
       session,
       open: (id) => go(Page.checks, id),
@@ -382,16 +432,16 @@ class _WorkspaceState extends State<Workspace> {
                             Expanded(
                               child: Text(
                                 page == Page.agent && operation != null
-                                    ? names[operation!.tool] ?? page.label
-                                    : page.label,
+                                    ? context.t(operation!.tool)
+                                    : context.t(page.label),
                                 style: heading.copyWith(fontSize: 31),
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
                             IconButton(
                               tooltip: followEnabled
-                                  ? 'Отключить переходы по действиям MCP'
-                                  : 'Включить переходы по действиям MCP',
+                                  ? context.t('unfollow')
+                                  : context.t('follow'),
                               onPressed: () => setState(() {
                                 followEnabled = !followEnabled;
                                 if (!followEnabled) following = null;
@@ -404,7 +454,7 @@ class _WorkspaceState extends State<Workspace> {
                               ),
                             ),
                             IconButton(
-                              tooltip: 'Сменить тему',
+                              tooltip: context.t('toggle'),
                               onPressed: () => widget.toggle(dark),
                               icon: Icon(
                                 dark
@@ -419,16 +469,16 @@ class _WorkspaceState extends State<Workspace> {
                                   Icons.circle,
                                   size: 10,
                                   color: session.paused || !session.online
-                                      ? amber
+                                      ? Theme.of(context).colorScheme.tertiary
                                       : Theme.of(context).colorScheme.primary,
                                 ),
                                 const SizedBox(width: 9),
                                 Text(
                                   session.paused
-                                      ? 'На паузе'
+                                      ? context.t('paused')
                                       : session.online
-                                      ? 'В реальном времени'
-                                      : 'Нет связи',
+                                      ? context.t('live')
+                                      : context.t('offline'),
                                 ),
                                 const SizedBox(width: 22),
                               ],
@@ -440,20 +490,16 @@ class _WorkspaceState extends State<Workspace> {
                                       : Icons.pause,
                                 ),
                                 label: Text(
-                                  session.paused ? 'Продолжить' : 'Пауза',
+                                  session.paused
+                                      ? context.t('resume')
+                                      : context.t('pause'),
                                 ),
                               ),
-                            ] else if (page == Page.agent && w >= 860) ...[
-                              IconButton(
-                                tooltip: 'Запустить проверку',
-                                onPressed: session.online && !session.checking
-                                    ? () => session.run()
-                                    : null,
-                                icon: const Icon(Icons.play_arrow_rounded),
-                              ),
-                              const SizedBox(width: 12),
-                              CopyInstructions(session),
-                            ] else
+                            ] else if (page != Page.settings) ...[
+                              if (page == Page.agent) ...[
+                                CopyInstructions(session),
+                                const SizedBox(width: 12),
+                              ],
                               FilledButton.icon(
                                 onPressed: session.online && !session.checking
                                     ? () => session.run()
@@ -465,22 +511,15 @@ class _WorkspaceState extends State<Workspace> {
                                 ),
                                 label: Text(
                                   session.checking
-                                      ? 'Проверяю…'
+                                      ? context.t('running')
                                       : w < 740
-                                      ? 'Запуск'
-                                      : 'Запустить проверку',
+                                      ? context.t('runShort')
+                                      : context.t('run'),
                                 ),
                               ),
+                            ],
                           ],
                         ),
-                        if (page == Page.agent && w < 860)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 12),
-                            child: Align(
-                              alignment: Alignment.centerLeft,
-                              child: CopyInstructions(session),
-                            ),
-                          ),
                         const SizedBox(height: 22),
                         if (session.checking)
                           const LinearProgressIndicator(minHeight: 2),
@@ -489,7 +528,7 @@ class _WorkspaceState extends State<Workspace> {
                           Padding(
                             padding: const EdgeInsets.only(bottom: 12),
                             child: Text(
-                              message,
+                              context.t(message),
                               style: TextStyle(
                                 color: Theme.of(context).colorScheme.error,
                               ),

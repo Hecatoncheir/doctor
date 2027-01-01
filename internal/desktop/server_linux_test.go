@@ -52,7 +52,7 @@ func TestWatch(t *testing.T) {
 	addr, out := io.Pipe()
 	defer addr.Close()
 	done := make(chan error, 1)
-	go func() { done <- Serve(ctx, in, out, nil) }()
+	go func() { done <- Serve(ctx, in, out, nil, nil) }()
 	if _, err := addr.Read(make([]byte, 256)); err != nil {
 		t.Fatal(err)
 	}
@@ -132,5 +132,22 @@ func TestGap(t *testing.T) {
 	e, _ = s.next(7)
 	if e.Sequence != 8 {
 		t.Fatal(e)
+	}
+}
+
+func TestAppearanceOwner(t *testing.T) {
+	s := newServer(nil)
+	s.owner = "private"
+	s.appearance = func(*pb.AppearanceRequest) (*pb.AppearanceSettings, error) { return &pb.AppearanceSettings{}, nil }
+	if _, err := s.Appearance(t.Context(), &pb.AppearanceRequest{}); err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []*pb.AppearanceRequest{{Language: "en"}, {Owner: "other", Theme: "doctor"}, {Mode: "dark"}} {
+		if _, err := s.Appearance(t.Context(), q); err == nil {
+			t.Fatal("запись без ключа")
+		}
+	}
+	if _, err := s.Appearance(t.Context(), &pb.AppearanceRequest{Owner: s.owner, Language: "en"}); err != nil {
+		t.Fatal(err)
 	}
 }

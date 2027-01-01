@@ -1,16 +1,17 @@
 part of 'main.dart';
 
-String phase(pb.Event e) => switch (e.phase) {
-  pb.Event_Phase.STARTED => 'Запущено',
-  pb.Event_Phase.PROGRESS => e.status.isEmpty ? 'Выполняется' : e.status,
-  pb.Event_Phase.AWAITING => 'Ожидает решения',
-  pb.Event_Phase.COMPLETED => 'Завершено',
-  pb.Event_Phase.FAILED => 'Ошибка',
-  pb.Event_Phase.CANCELLED => 'Отменено',
-  pb.Event_Phase.REPLACED => 'План заменён',
-  pb.Event_Phase.EXPIRED => 'План истёк',
-  pb.Event_Phase.GAP => 'Часть событий недоступна',
-  _ => 'Подключение',
+String phase(BuildContext context, pb.Event e) => switch (e.phase) {
+  pb.Event_Phase.STARTED => context.t('started'),
+  pb.Event_Phase.PROGRESS =>
+    e.status.isEmpty ? context.t('progress') : e.status,
+  pb.Event_Phase.AWAITING => context.t('awaiting'),
+  pb.Event_Phase.COMPLETED => context.t('completed'),
+  pb.Event_Phase.FAILED => context.t('failed'),
+  pb.Event_Phase.CANCELLED => context.t('cancelled'),
+  pb.Event_Phase.REPLACED => context.t('replaced'),
+  pb.Event_Phase.EXPIRED => context.t('expired'),
+  pb.Event_Phase.GAP => context.t('gap'),
+  _ => context.t('connecting'),
 };
 String operationId(pb.Event e) => '${e.instance}/${e.session}/${e.operation}';
 const checkTools = {
@@ -19,19 +20,19 @@ const checkTools = {
   'doctor_explain',
   'doctor_list',
 };
-const names = {
-  'doctor_check': 'Диагностика',
-  'doctor_diagnose': 'Поиск причины',
-  'doctor_list': 'Список проверок',
-  'doctor_plan': 'Подготовка плана',
-  'doctor_apply': 'Решение по плану',
-  'doctor_explain': 'Объяснение результата',
-  'doctor_background': 'Фоновый режим',
-  'doctor_journal': 'Журнал действий',
-  'doctor_history': 'История проверок',
+const tools = {
+  ...checkTools,
+  'doctor_plan',
+  'doctor_apply',
+  'doctor_journal',
+  'doctor_history',
+  'doctor_background',
 };
-String eventText(pb.Event e) =>
-    [e.tool, e.target, phase(e)].where((s) => s.isNotEmpty).join(' · ');
+String eventText(BuildContext context, pb.Event e) => [
+  e.tool,
+  e.target,
+  phase(context, e),
+].where((s) => s.isNotEmpty).join(' · ');
 String eventTime(pb.Event e) => e.unixMs.toInt() == 0
     ? ''
     : timeOf(DateTime.fromMillisecondsSinceEpoch(e.unixMs.toInt()));
@@ -65,12 +66,12 @@ class CopyInstructions extends StatelessWidget {
       await showDialog<void>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('Выделите и скопируйте инструкцию вручную'),
+          title: Text(context.t('manualCopy')),
           content: SingleChildScrollView(child: SelectableText(text)),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Закрыть'),
+              child: Text(context.t('close')),
             ),
           ],
         ),
@@ -80,18 +81,14 @@ class CopyInstructions extends StatelessWidget {
     if (!context.mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(
-          content: Text('Инструкция скопирована. Вставьте её в чат с ИИ.'),
-        ),
-      );
+      ..showSnackBar(SnackBar(content: Text(context.t('copied'))));
   }
 
   @override
-  Widget build(BuildContext context) => FilledButton.icon(
+  Widget build(BuildContext context) => IconButton(
+    tooltip: context.t('copy'),
     onPressed: () => copy(context),
-    icon: const Icon(Icons.copy_rounded, size: 18),
-    label: const Text('Скопировать инструкцию для ИИ'),
+    icon: const Icon(Icons.copy_rounded, size: 20),
   );
 }
 
@@ -103,9 +100,9 @@ class Activity extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (events.isEmpty) {
-      return const Center(
+      return Center(
         child: Text(
-          'Здесь появятся действия ИИ через MCP.\nСкопируйте инструкцию и отправьте её в чат с ИИ для подключения Doctor.',
+          '${context.t('noAgent')}\n${context.t('setupAgent')}',
           textAlign: TextAlign.center,
         ),
       );
@@ -145,22 +142,21 @@ class OperationTile extends StatelessWidget {
     final c = Theme.of(context).colorScheme;
     final color = switch (e.phase) {
       pb.Event_Phase.FAILED => c.error,
-      pb.Event_Phase.AWAITING || pb.Event_Phase.GAP =>
-        c.brightness == Brightness.dark ? amber : Colors.orange.shade900,
+      pb.Event_Phase.AWAITING || pb.Event_Phase.GAP => c.tertiary,
       pb.Event_Phase.COMPLETED => c.primary,
       _ => c.onSurfaceVariant,
     };
     final summary = [
       eventTime(e),
       e.tool,
-      if (e.count > 0) 'Результатов · ${e.count}',
-      if (e.risk.isNotEmpty) 'Риск · ${e.risk}',
-      if (e.rights.isNotEmpty) 'Права · ${e.rights}',
+      if (e.count > 0) '${context.t("results")} · ${e.count}',
+      if (e.risk.isNotEmpty) '${context.t("risk")} · ${e.risk}',
+      if (e.rights.isNotEmpty) '${context.t("rights")} · ${e.rights}',
     ].where((v) => v.isNotEmpty).join('    ');
     final title = [
-      names[e.tool] ?? e.tool,
+      context.t(e.tool),
       e.target,
-      phase(e),
+      phase(context, e),
     ].where((v) => v.isNotEmpty).join(' · ');
     return Panel(
       ExpansionTile(
@@ -187,13 +183,13 @@ class OperationTile extends StatelessWidget {
               e.count == 0 &&
               e.phase == pb.Event_Phase.COMPLETED &&
               e.tool == 'doctor_journal')
-            const Text("Журнал пуст"),
+            Text(context.t('noJournal')),
           for (final step in events.reversed)
             if (step.hasReading())
               ListTile(
                 leading: const Icon(Icons.fact_check_outlined),
                 title: Text(step.reading.name),
-                subtitle: Text(eventText(step), style: mono),
+                subtitle: Text(eventText(context, step), style: mono),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => open(step),
               )
@@ -202,7 +198,7 @@ class OperationTile extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 child: SelectableText(
                   key: PageStorageKey("step/${step.sequence}"),
-                  '${eventTime(step)}   ${eventText(step)}',
+                  '${eventTime(step)}   ${eventText(context, step)}',
                   style: mono,
                 ),
               ),
@@ -210,10 +206,12 @@ class OperationTile extends StatelessWidget {
           SelectableText(
             key: const PageStorageKey("operation-info"),
             [
-              'Событие №${e.sequence}',
-              if (e.session.isNotEmpty) 'Сеанс    ${e.session}',
-              if (e.operation.isNotEmpty) 'Операция ${e.operation}',
-              if (e.planId.isNotEmpty) 'План     ${e.planId}',
+              '${context.t("event")}${e.sequence}',
+              if (e.session.isNotEmpty)
+                '${context.t("session")}    ${e.session}',
+              if (e.operation.isNotEmpty)
+                '${context.t("operation")} ${e.operation}',
+              if (e.planId.isNotEmpty) '${context.t("plan")}     ${e.planId}',
             ].join('\n'),
             style: mono.copyWith(color: c.onSurfaceVariant),
           ),

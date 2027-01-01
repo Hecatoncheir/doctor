@@ -21,12 +21,12 @@ class Overview extends StatelessWidget {
     final pending = results.where((r) => r.status == 'MANUAL').length;
     final n = results.length - pending;
     final title = session.checking
-        ? 'Идёт проверка'
+        ? context.t('checking')
         : n == 0
-        ? 'Нет результатов'
+        ? context.t('empty')
         : count > 0
-        ? 'Требуют внимания · $count'
-        : 'Нет предупреждений';
+        ? '${context.t("warnings")} · $count'
+        : context.t('noWarnings');
     return ClipRRect(
       borderRadius: BorderRadius.circular(16),
       child: Stack(
@@ -60,10 +60,10 @@ class Overview extends StatelessWidget {
                     const SizedBox(width: 10),
                     Text(
                       session.checking
-                          ? 'Проверяем систему'
+                          ? context.t('scanning')
                           : session.last == null
-                          ? 'Локальная диагностика'
-                          : 'Обновлено в ${timeOf(session.last!)}',
+                          ? context.t('localChecks')
+                          : '${context.t("updated")} ${timeOf(session.last!)}',
                     ),
                   ],
                 ),
@@ -75,12 +75,14 @@ class Overview extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 6),
-                Text('Результатов · $n      По запросу · $pending'),
+                Text(
+                  '${context.t("results")} · $n      ${context.t("manual")} · $pending',
+                ),
                 const SizedBox(height: 17),
                 OutlinedButton.icon(
                   onPressed: () => open(null),
                   icon: const Icon(Icons.arrow_forward, size: 17),
-                  label: Text('Все проверки (${results.length})'),
+                  label: Text('${context.t("allChecks")} (${results.length})'),
                 ),
               ],
             ),
@@ -101,11 +103,14 @@ class Overview extends StatelessWidget {
         Row(
           children: [
             Expanded(
-              child: Text('Ресурсы', style: heading.copyWith(fontSize: 22)),
+              child: Text(
+                context.t('resources'),
+                style: heading.copyWith(fontSize: 22),
+              ),
             ),
             TextButton(
               onPressed: () => monitor('cpu.usage'),
-              child: const Text('Мониторинг  →'),
+              child: Text('${context.t("monitor")}  →'),
             ),
           ],
         ),
@@ -119,11 +124,11 @@ class Overview extends StatelessWidget {
                 contentPadding: EdgeInsets.zero,
                 onTap: agent,
                 leading: Icon(Icons.terminal, color: c.primary),
-                title: const Text('Действия MCP'),
+                title: Text(context.t('agent')),
                 subtitle: Text(
                   session.events.isEmpty
-                      ? 'Ожидание вызовов агента'
-                      : 'Последние операции',
+                      ? context.t('awaitAgent')
+                      : context.t('latest'),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -134,7 +139,7 @@ class Overview extends StatelessWidget {
                   onTap: agent,
                   leading: Text(eventTime(group.first), style: mono),
                   title: Text(
-                    eventText(group.first),
+                    eventText(context, group.first),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -146,7 +151,7 @@ class Overview extends StatelessWidget {
         ),
         if (warnings.isNotEmpty) ...[
           const SizedBox(height: 20),
-          Text('Требуют внимания', style: heading.copyWith(fontSize: 22)),
+          Text(context.t('warnings'), style: heading.copyWith(fontSize: 22)),
           const SizedBox(height: 12),
           Panel(
             Column(
@@ -156,7 +161,7 @@ class Overview extends StatelessWidget {
                     onTap: () => open(row.id),
                     leading: Icon(
                       Icons.warning_amber_rounded,
-                      color: row.status == 'WARN' ? amber : c.error,
+                      color: row.status == 'WARN' ? c.tertiary : c.error,
                     ),
                     title: Text(row.name),
                     subtitle: Text(

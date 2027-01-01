@@ -33,6 +33,13 @@ class DesktopClient extends $grpc.Client {
 
   DesktopClient(super.channel, {super.options, super.interceptors});
 
+  $grpc.ResponseFuture<$0.AppearanceSettings> appearance(
+    $0.AppearanceRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$appearance, request, options: options);
+  }
+
   $grpc.ResponseStream<$0.Event> watch(
     $0.Cursor request, {
     $grpc.CallOptions? options,
@@ -58,6 +65,11 @@ class DesktopClient extends $grpc.Client {
 
   // method descriptors
 
+  static final _$appearance =
+      $grpc.ClientMethod<$0.AppearanceRequest, $0.AppearanceSettings>(
+          '/doctor.desktop.v1.Desktop/Appearance',
+          ($0.AppearanceRequest value) => value.writeToBuffer(),
+          $0.AppearanceSettings.fromBuffer);
   static final _$watch = $grpc.ClientMethod<$0.Cursor, $0.Event>(
       '/doctor.desktop.v1.Desktop/Watch',
       ($0.Cursor value) => value.writeToBuffer(),
@@ -77,6 +89,13 @@ abstract class DesktopServiceBase extends $grpc.Service {
   $core.String get $name => 'doctor.desktop.v1.Desktop';
 
   DesktopServiceBase() {
+    $addMethod($grpc.ServiceMethod<$0.AppearanceRequest, $0.AppearanceSettings>(
+        'Appearance',
+        appearance_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) => $0.AppearanceRequest.fromBuffer(value),
+        ($0.AppearanceSettings value) => value.writeToBuffer()));
     $addMethod($grpc.ServiceMethod<$0.Cursor, $0.Event>(
         'Watch',
         watch_Pre,
@@ -99,6 +118,14 @@ abstract class DesktopServiceBase extends $grpc.Service {
         ($core.List<$core.int> value) => $0.CheckRequest.fromBuffer(value),
         ($0.Reading value) => value.writeToBuffer()));
   }
+
+  $async.Future<$0.AppearanceSettings> appearance_Pre($grpc.ServiceCall $call,
+      $async.Future<$0.AppearanceRequest> $request) async {
+    return appearance($call, await $request);
+  }
+
+  $async.Future<$0.AppearanceSettings> appearance(
+      $grpc.ServiceCall call, $0.AppearanceRequest request);
 
   $async.Stream<$0.Event> watch_Pre(
       $grpc.ServiceCall $call, $async.Future<$0.Cursor> $request) async* {

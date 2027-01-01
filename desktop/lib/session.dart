@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:grpc/grpc.dart';
 
 import 'generated/desktop.pbgrpc.dart';
+import 'generated/fallback.dart';
 
 typedef Sample = ({int time, double? value});
 
@@ -39,14 +40,74 @@ class DoctorSession extends ChangeNotifier {
       'command': path,
       'args': ['mcp'],
     });
-    return '''Подключи локальный MCP-сервер Doctor к текущему ИИ-клиенту для моего пользователя.
-Имя сервера — doctor. Используй транспорт stdio и следующие параметры запуска в формате JSON.
-$config
-
-Используй формат настроек этого клиента. В Codex это раздел [mcp_servers.doctor]. Сначала проверь существующее подключение. Если оно уже настроено, обнови только команду и аргументы при необходимости. Сохрани остальные настройки и не создавай дубликат.
-
-Запускай сервер без повышения прав, в том же пользовательском сеансе, что и Doctor Desktop. Переподключи сервер и вызови doctor_list через MCP. Сообщи версию Doctor и число доступных проверок. Если нет доступа к настройкам или нужен перезапуск клиента, объясни, что мне сделать для завершения подключения. Не применяй планы и не изменяй систему.''';
+    return [
+      text('prompt.connect'),
+      text('prompt.command'),
+      config,
+      '',
+      text('prompt.config'),
+      '',
+      text('prompt.verify'),
+    ].join('\n');
   }
+
+  final appearance = ValueNotifier(
+    AppearanceSettings(
+      language: 'ru',
+      theme: 'doctor',
+      mode: 'system',
+      languages: {'ru': 'Русский'}.entries,
+      themes: {'doctor': 'Doctor'}.entries,
+    ),
+  );
+  String _owner = '';
+  bool saving = false;
+  String? settingsError;
+
+  String text(String key) =>
+      appearance.value.messages[key] ?? fallback[key] ?? key;
+
+  Future<void> configure({
+    String? language,
+    String? theme,
+    String? mode,
+  }) async {
+    if (_closed || saving || _client == null) return;
+    final writing = language != null || theme != null || mode != null;
+    saving = true;
+    settingsError = null;
+    notifyListeners();
+    try {
+      final result = await _client!.appearance(
+        AppearanceRequest(
+          language: language,
+          theme: theme,
+          mode: mode,
+          owner: writing ? _owner : null,
+        ),
+        options: CallOptions(timeout: const Duration(seconds: 5)),
+      );
+      if (_closed) return;
+      final changed = result.language != appearance.value.language;
+      appearance.value = result;
+      if (changed && online) {
+        _stopLive();
+        liveRows.clear();
+        if (checking) {
+          _refreshAfterRun = true;
+        } else {
+          unawaited(run());
+        }
+      }
+    } catch (_) {
+      settingsError = writing ? 'saveError' : 'loadError';
+    } finally {
+      saving = false;
+      if (!_closed) notifyListeners();
+    }
+  }
+
+  bool _refreshAfterRun = false;
 
   final rows = <String, Reading>{};
   final events = <Event>[];
@@ -127,7 +188,7 @@ $config
   void _lostLive() {
     _live = null;
     if (_closed || paused || !online) return;
-    liveError = 'Нет новых замеров. Повторяем подключение…';
+    liveError = 'liveError';
     _retry = Timer(const Duration(seconds: 3), _startLive);
     notifyListeners();
   }
@@ -139,7 +200,7 @@ $config
         await _watch();
       } catch (_) {
         if (_closed) return;
-        connectionError = 'Нет связи с ядром Doctor. Повторяем подключение…';
+        connectionError = 'connectionError';
       }
       online = false;
       _stopLive();
@@ -168,11 +229,14 @@ $config
       }),
     );
     try {
-      final path = await process.stdout
+      final hello = await process.stdout
           .transform(utf8.decoder)
           .transform(const LineSplitter())
-          .first
+          .take(2)
+          .toList()
           .timeout(const Duration(seconds: 6));
+      final path = hello.first;
+      _owner = hello[1];
       if (!path.startsWith('/') || _closed || _process != process) {
         throw StateError('Нет адреса');
       }
@@ -196,6 +260,8 @@ $config
     await for (final event in stream) {
       if (_closed) return;
       if (event.phase == Event_Phase.READY) {
+        await configure();
+        if (_closed) return;
         online = true;
         connectionError = null;
         if (last == null && !checking) {
@@ -220,6 +286,12 @@ $config
       events.insert(0, event);
       if (events.length > 256) events.removeLast();
       revision++;
+      if (!event.replayed &&
+          event.tool == 'doctor_apply' &&
+          event.phase == Event_Phase.COMPLETED &&
+          event.target.startsWith('settings ')) {
+        unawaited(configure());
+      }
     }
     notifyListeners();
   }
@@ -238,10 +310,15 @@ $config
       }
       last = DateTime.now();
     } catch (_) {
-      problem = 'Не все результаты получены. Повторите проверку.';
+      problem = 'problem';
     } finally {
       checking = false;
-      _startLive();
+      if (_refreshAfterRun) {
+        _refreshAfterRun = false;
+        unawaited(run());
+      } else {
+        _startLive();
+      }
       if (!_closed) notifyListeners();
     }
   }
@@ -249,6 +326,7 @@ $config
   @override
   void dispose() {
     _closed = true;
+    appearance.dispose();
     _stopLive();
     unawaited(_channel?.terminate());
     unawaited(_process?.stdin.close());

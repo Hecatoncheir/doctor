@@ -673,6 +673,229 @@ class Metric extends $pb.GeneratedMessage {
   void clearUnit() => $_clearField(4);
 }
 
+/// Пустой запрос читает настройки. Изменения принимает только владелец окна.
+class AppearanceRequest extends $pb.GeneratedMessage {
+  factory AppearanceRequest({
+    $core.String? owner,
+    $core.String? language,
+    $core.String? theme,
+    $core.String? mode,
+  }) {
+    final result = AppearanceRequest._();
+    if (owner != null) result.owner = owner;
+    if (language != null) result.language = language;
+    if (theme != null) result.theme = theme;
+    if (mode != null) result.mode = mode;
+    return result;
+  }
+
+  AppearanceRequest._();
+
+  factory AppearanceRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AppearanceRequest()..mergeFromBuffer(data, registry);
+  factory AppearanceRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AppearanceRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AppearanceRequest',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'doctor.desktop.v1'),
+      createEmptyInstance: AppearanceRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'owner')
+    ..aOS(2, _omitFieldNames ? '' : 'language')
+    ..aOS(3, _omitFieldNames ? '' : 'theme')
+    ..aOS(4, _omitFieldNames ? '' : 'mode')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AppearanceRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AppearanceRequest copyWith(void Function(AppearanceRequest) updates) =>
+      super.copyWith((message) => updates(message as AppearanceRequest))
+          as AppearanceRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use AppearanceRequest() / AppearanceRequest.new instead')
+  static AppearanceRequest create() => AppearanceRequest._();
+  static $pb.GeneratedMessage $_createMessage() => AppearanceRequest._();
+  @$core.override
+  AppearanceRequest createEmptyInstance() => AppearanceRequest._();
+  @$core.pragma('dart2js:noInline')
+  static AppearanceRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<AppearanceRequest>(
+          AppearanceRequest.$_createMessage);
+  static AppearanceRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get owner => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set owner($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasOwner() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearOwner() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get language => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set language($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasLanguage() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearLanguage() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get theme => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set theme($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasTheme() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearTheme() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get mode => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set mode($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasMode() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearMode() => $_clearField(4);
+}
+
+class AppearanceSettings extends $pb.GeneratedMessage {
+  factory AppearanceSettings({
+    $core.String? language,
+    $core.String? theme,
+    $core.String? mode,
+    $core.Iterable<$core.MapEntry<$core.String, $core.String>>? languages,
+    $core.Iterable<$core.MapEntry<$core.String, $core.String>>? themes,
+    $core.Iterable<$core.MapEntry<$core.String, $core.String>>? colors,
+    $core.Iterable<$core.MapEntry<$core.String, $core.String>>? messages,
+    $core.Iterable<$core.String>? warnings,
+  }) {
+    final result = AppearanceSettings._();
+    if (language != null) result.language = language;
+    if (theme != null) result.theme = theme;
+    if (mode != null) result.mode = mode;
+    if (languages != null) result.languages.addEntries(languages);
+    if (themes != null) result.themes.addEntries(themes);
+    if (colors != null) result.colors.addEntries(colors);
+    if (messages != null) result.messages.addEntries(messages);
+    if (warnings != null) result.warnings.addAll(warnings);
+    return result;
+  }
+
+  AppearanceSettings._();
+
+  factory AppearanceSettings.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AppearanceSettings()..mergeFromBuffer(data, registry);
+  factory AppearanceSettings.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AppearanceSettings()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AppearanceSettings',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'doctor.desktop.v1'),
+      createEmptyInstance: AppearanceSettings.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'language')
+    ..aOS(2, _omitFieldNames ? '' : 'theme')
+    ..aOS(3, _omitFieldNames ? '' : 'mode')
+    ..m<$core.String, $core.String>(4, _omitFieldNames ? '' : 'languages',
+        entryClassName: 'AppearanceSettings.LanguagesEntry',
+        keyFieldType: $pb.PbFieldType.OS,
+        valueFieldType: $pb.PbFieldType.OS,
+        packageName: const $pb.PackageName('doctor.desktop.v1'))
+    ..m<$core.String, $core.String>(5, _omitFieldNames ? '' : 'themes',
+        entryClassName: 'AppearanceSettings.ThemesEntry',
+        keyFieldType: $pb.PbFieldType.OS,
+        valueFieldType: $pb.PbFieldType.OS,
+        packageName: const $pb.PackageName('doctor.desktop.v1'))
+    ..m<$core.String, $core.String>(6, _omitFieldNames ? '' : 'colors',
+        entryClassName: 'AppearanceSettings.ColorsEntry',
+        keyFieldType: $pb.PbFieldType.OS,
+        valueFieldType: $pb.PbFieldType.OS,
+        packageName: const $pb.PackageName('doctor.desktop.v1'))
+    ..m<$core.String, $core.String>(7, _omitFieldNames ? '' : 'messages',
+        entryClassName: 'AppearanceSettings.MessagesEntry',
+        keyFieldType: $pb.PbFieldType.OS,
+        valueFieldType: $pb.PbFieldType.OS,
+        packageName: const $pb.PackageName('doctor.desktop.v1'))
+    ..pPS(8, _omitFieldNames ? '' : 'warnings')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AppearanceSettings clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AppearanceSettings copyWith(void Function(AppearanceSettings) updates) =>
+      super.copyWith((message) => updates(message as AppearanceSettings))
+          as AppearanceSettings;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use AppearanceSettings() / AppearanceSettings.new instead')
+  static AppearanceSettings create() => AppearanceSettings._();
+  static $pb.GeneratedMessage $_createMessage() => AppearanceSettings._();
+  @$core.override
+  AppearanceSettings createEmptyInstance() => AppearanceSettings._();
+  @$core.pragma('dart2js:noInline')
+  static AppearanceSettings getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<AppearanceSettings>(
+          AppearanceSettings.$_createMessage);
+  static AppearanceSettings? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get language => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set language($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasLanguage() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearLanguage() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get theme => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set theme($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasTheme() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearTheme() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get mode => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set mode($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasMode() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearMode() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $pb.PbMap<$core.String, $core.String> get languages => $_getMap(3);
+
+  @$pb.TagNumber(5)
+  $pb.PbMap<$core.String, $core.String> get themes => $_getMap(4);
+
+  @$pb.TagNumber(6)
+  $pb.PbMap<$core.String, $core.String> get colors => $_getMap(5);
+
+  @$pb.TagNumber(7)
+  $pb.PbMap<$core.String, $core.String> get messages => $_getMap(6);
+
+  @$pb.TagNumber(8)
+  $pb.PbList<$core.String> get warnings => $_getList(7);
+}
+
 const $core.bool _omitFieldNames =
     $core.bool.fromEnvironment('protobuf.omit_field_names');
 const $core.bool _omitMessageNames =

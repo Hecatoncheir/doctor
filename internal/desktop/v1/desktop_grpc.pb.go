@@ -19,9 +19,10 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	Desktop_Watch_FullMethodName   = "/doctor.desktop.v1.Desktop/Watch"
-	Desktop_Publish_FullMethodName = "/doctor.desktop.v1.Desktop/Publish"
-	Desktop_Check_FullMethodName   = "/doctor.desktop.v1.Desktop/Check"
+	Desktop_Appearance_FullMethodName = "/doctor.desktop.v1.Desktop/Appearance"
+	Desktop_Watch_FullMethodName      = "/doctor.desktop.v1.Desktop/Watch"
+	Desktop_Publish_FullMethodName    = "/doctor.desktop.v1.Desktop/Publish"
+	Desktop_Check_FullMethodName      = "/doctor.desktop.v1.Desktop/Check"
 )
 
 // DesktopClient is the client API for Desktop service.
@@ -30,6 +31,7 @@ const (
 //
 // Все методы доступны только в локальном сеансе пользователя.
 type DesktopClient interface {
+	Appearance(ctx context.Context, in *AppearanceRequest, opts ...grpc.CallOption) (*AppearanceSettings, error)
 	Watch(ctx context.Context, in *Cursor, opts ...grpc.CallOption) (grpc.ServerStreamingClient[Event], error)
 	Publish(ctx context.Context, in *Event, opts ...grpc.CallOption) (*Ack, error)
 	Check(ctx context.Context, in *CheckRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[Reading], error)
@@ -41,6 +43,16 @@ type desktopClient struct {
 
 func NewDesktopClient(cc grpc.ClientConnInterface) DesktopClient {
 	return &desktopClient{cc}
+}
+
+func (c *desktopClient) Appearance(ctx context.Context, in *AppearanceRequest, opts ...grpc.CallOption) (*AppearanceSettings, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AppearanceSettings)
+	err := c.cc.Invoke(ctx, Desktop_Appearance_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 func (c *desktopClient) Watch(ctx context.Context, in *Cursor, opts ...grpc.CallOption) (grpc.ServerStreamingClient[Event], error) {
@@ -97,6 +109,7 @@ type Desktop_CheckClient = grpc.ServerStreamingClient[Reading]
 //
 // Все методы доступны только в локальном сеансе пользователя.
 type DesktopServer interface {
+	Appearance(context.Context, *AppearanceRequest) (*AppearanceSettings, error)
 	Watch(*Cursor, grpc.ServerStreamingServer[Event]) error
 	Publish(context.Context, *Event) (*Ack, error)
 	Check(*CheckRequest, grpc.ServerStreamingServer[Reading]) error
@@ -110,6 +123,9 @@ type DesktopServer interface {
 // pointer dereference when methods are called.
 type UnimplementedDesktopServer struct{}
 
+func (UnimplementedDesktopServer) Appearance(context.Context, *AppearanceRequest) (*AppearanceSettings, error) {
+	return nil, status.Error(codes.Unimplemented, "method Appearance not implemented")
+}
 func (UnimplementedDesktopServer) Watch(*Cursor, grpc.ServerStreamingServer[Event]) error {
 	return status.Error(codes.Unimplemented, "method Watch not implemented")
 }
@@ -138,6 +154,24 @@ func RegisterDesktopServer(s grpc.ServiceRegistrar, srv DesktopServer) {
 		t.testEmbeddedByValue()
 	}
 	s.RegisterService(&Desktop_ServiceDesc, srv)
+}
+
+func _Desktop_Appearance_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AppearanceRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DesktopServer).Appearance(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Desktop_Appearance_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DesktopServer).Appearance(ctx, req.(*AppearanceRequest))
+	}
+	return interceptor(ctx, in, info, handler)
 }
 
 func _Desktop_Watch_Handler(srv interface{}, stream grpc.ServerStream) error {
@@ -187,6 +221,10 @@ var Desktop_ServiceDesc = grpc.ServiceDesc{
 	ServiceName: "doctor.desktop.v1.Desktop",
 	HandlerType: (*DesktopServer)(nil),
 	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "Appearance",
+			Handler:    _Desktop_Appearance_Handler,
+		},
 		{
 			MethodName: "Publish",
 			Handler:    _Desktop_Publish_Handler,

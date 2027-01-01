@@ -189,3 +189,124 @@ const Metric$json = {
 final $typed_data.Uint8List metricDescriptor = $convert.base64Decode(
     'CgZNZXRyaWMSEAoDa2V5GAEgASgJUgNrZXkSFAoFbGFiZWwYAiABKAlSBWxhYmVsEhQKBXZhbH'
     'VlGAMgASgBUgV2YWx1ZRISCgR1bml0GAQgASgJUgR1bml0');
+
+@$core.Deprecated('Use appearanceRequestDescriptor instead')
+const AppearanceRequest$json = {
+  '1': 'AppearanceRequest',
+  '2': [
+    {'1': 'owner', '3': 1, '4': 1, '5': 9, '10': 'owner'},
+    {'1': 'language', '3': 2, '4': 1, '5': 9, '10': 'language'},
+    {'1': 'theme', '3': 3, '4': 1, '5': 9, '10': 'theme'},
+    {'1': 'mode', '3': 4, '4': 1, '5': 9, '10': 'mode'},
+  ],
+};
+
+/// Descriptor for `AppearanceRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List appearanceRequestDescriptor = $convert.base64Decode(
+    'ChFBcHBlYXJhbmNlUmVxdWVzdBIUCgVvd25lchgBIAEoCVIFb3duZXISGgoIbGFuZ3VhZ2UYAi'
+    'ABKAlSCGxhbmd1YWdlEhQKBXRoZW1lGAMgASgJUgV0aGVtZRISCgRtb2RlGAQgASgJUgRtb2Rl');
+
+@$core.Deprecated('Use appearanceSettingsDescriptor instead')
+const AppearanceSettings$json = {
+  '1': 'AppearanceSettings',
+  '2': [
+    {'1': 'language', '3': 1, '4': 1, '5': 9, '10': 'language'},
+    {'1': 'theme', '3': 2, '4': 1, '5': 9, '10': 'theme'},
+    {'1': 'mode', '3': 3, '4': 1, '5': 9, '10': 'mode'},
+    {
+      '1': 'languages',
+      '3': 4,
+      '4': 3,
+      '5': 11,
+      '6': '.doctor.desktop.v1.AppearanceSettings.LanguagesEntry',
+      '10': 'languages'
+    },
+    {
+      '1': 'themes',
+      '3': 5,
+      '4': 3,
+      '5': 11,
+      '6': '.doctor.desktop.v1.AppearanceSettings.ThemesEntry',
+      '10': 'themes'
+    },
+    {
+      '1': 'colors',
+      '3': 6,
+      '4': 3,
+      '5': 11,
+      '6': '.doctor.desktop.v1.AppearanceSettings.ColorsEntry',
+      '10': 'colors'
+    },
+    {
+      '1': 'messages',
+      '3': 7,
+      '4': 3,
+      '5': 11,
+      '6': '.doctor.desktop.v1.AppearanceSettings.MessagesEntry',
+      '10': 'messages'
+    },
+    {'1': 'warnings', '3': 8, '4': 3, '5': 9, '10': 'warnings'},
+  ],
+  '3': [
+    AppearanceSettings_LanguagesEntry$json,
+    AppearanceSettings_ThemesEntry$json,
+    AppearanceSettings_ColorsEntry$json,
+    AppearanceSettings_MessagesEntry$json
+  ],
+};
+
+@$core.Deprecated('Use appearanceSettingsDescriptor instead')
+const AppearanceSettings_LanguagesEntry$json = {
+  '1': 'LanguagesEntry',
+  '2': [
+    {'1': 'key', '3': 1, '4': 1, '5': 9, '10': 'key'},
+    {'1': 'value', '3': 2, '4': 1, '5': 9, '10': 'value'},
+  ],
+  '7': {'7': true},
+};
+
+@$core.Deprecated('Use appearanceSettingsDescriptor instead')
+const AppearanceSettings_ThemesEntry$json = {
+  '1': 'ThemesEntry',
+  '2': [
+    {'1': 'key', '3': 1, '4': 1, '5': 9, '10': 'key'},
+    {'1': 'value', '3': 2, '4': 1, '5': 9, '10': 'value'},
+  ],
+  '7': {'7': true},
+};
+
+@$core.Deprecated('Use appearanceSettingsDescriptor instead')
+const AppearanceSettings_ColorsEntry$json = {
+  '1': 'ColorsEntry',
+  '2': [
+    {'1': 'key', '3': 1, '4': 1, '5': 9, '10': 'key'},
+    {'1': 'value', '3': 2, '4': 1, '5': 9, '10': 'value'},
+  ],
+  '7': {'7': true},
+};
+
+@$core.Deprecated('Use appearanceSettingsDescriptor instead')
+const AppearanceSettings_MessagesEntry$json = {
+  '1': 'MessagesEntry',
+  '2': [
+    {'1': 'key', '3': 1, '4': 1, '5': 9, '10': 'key'},
+    {'1': 'value', '3': 2, '4': 1, '5': 9, '10': 'value'},
+  ],
+  '7': {'7': true},
+};
+
+/// Descriptor for `AppearanceSettings`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List appearanceSettingsDescriptor = $convert.base64Decode(
+    'ChJBcHBlYXJhbmNlU2V0dGluZ3MSGgoIbGFuZ3VhZ2UYASABKAlSCGxhbmd1YWdlEhQKBXRoZW'
+    '1lGAIgASgJUgV0aGVtZRISCgRtb2RlGAMgASgJUgRtb2RlElIKCWxhbmd1YWdlcxgEIAMoCzI0'
+    'LmRvY3Rvci5kZXNrdG9wLnYxLkFwcGVhcmFuY2VTZXR0aW5ncy5MYW5ndWFnZXNFbnRyeVIJbG'
+    'FuZ3VhZ2VzEkkKBnRoZW1lcxgFIAMoCzIxLmRvY3Rvci5kZXNrdG9wLnYxLkFwcGVhcmFuY2VT'
+    'ZXR0aW5ncy5UaGVtZXNFbnRyeVIGdGhlbWVzEkkKBmNvbG9ycxgGIAMoCzIxLmRvY3Rvci5kZX'
+    'NrdG9wLnYxLkFwcGVhcmFuY2VTZXR0aW5ncy5Db2xvcnNFbnRyeVIGY29sb3JzEk8KCG1lc3Nh'
+    'Z2VzGAcgAygLMjMuZG9jdG9yLmRlc2t0b3AudjEuQXBwZWFyYW5jZVNldHRpbmdzLk1lc3NhZ2'
+    'VzRW50cnlSCG1lc3NhZ2VzEhoKCHdhcm5pbmdzGAggAygJUgh3YXJuaW5ncxo8Cg5MYW5ndWFn'
+    'ZXNFbnRyeRIQCgNrZXkYASABKAlSA2tleRIUCgV2YWx1ZRgCIAEoCVIFdmFsdWU6AjgBGjkKC1'
+    'RoZW1lc0VudHJ5EhAKA2tleRgBIAEoCVIDa2V5EhQKBXZhbHVlGAIgASgJUgV2YWx1ZToCOAEa'
+    'OQoLQ29sb3JzRW50cnkSEAoDa2V5GAEgASgJUgNrZXkSFAoFdmFsdWUYAiABKAlSBXZhbHVlOg'
+    'I4ARo7Cg1NZXNzYWdlc0VudHJ5EhAKA2tleRgBIAEoCVIDa2V5EhQKBXZhbHVlGAIgASgJUgV2'
+    'YWx1ZToCOAE=');

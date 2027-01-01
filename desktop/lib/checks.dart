@@ -45,7 +45,7 @@ class _ChecksState extends State<Checks> {
               child: TextButton.icon(
                 onPressed: () => setState(() => selected = null),
                 icon: const Icon(Icons.arrow_back),
-                label: const Text('К списку'),
+                label: Text(context.t('list')),
               ),
             ),
           Wrap(
@@ -56,7 +56,7 @@ class _ChecksState extends State<Checks> {
                 row.status,
                 style: mono.copyWith(
                   color: warning(row)
-                      ? amber
+                      ? Theme.of(context).colorScheme.tertiary
                       : Theme.of(context).colorScheme.primary,
                 ),
               ),
@@ -65,7 +65,7 @@ class _ChecksState extends State<Checks> {
                     ? null
                     : () => widget.session.run(row.id),
                 icon: const Icon(Icons.refresh),
-                label: const Text('Повторить'),
+                label: Text(context.t('retry')),
               ),
             ],
           ),
@@ -147,7 +147,7 @@ class _ChecksState extends State<Checks> {
         op?.phase == pb.Event_Phase.STARTED &&
             (rows.isEmpty ||
                 selected != null && !rows.any((r) => r.id == selected))
-        ? const Center(child: Text('Ожидаем результат MCP…'))
+        ? Center(child: Text(context.t('waitingMcp')))
         : body(rows);
     if (op == null) return content;
     return Column(
@@ -164,9 +164,9 @@ class _ChecksState extends State<Checks> {
                 Text(
                   [
                     'MCP',
-                    names[op.tool] ?? op.tool,
+                    context.t(op.tool),
                     op.target,
-                    phase(op),
+                    phase(context, op),
                   ].where((s) => s.isNotEmpty).join('  ·  '),
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
@@ -214,7 +214,9 @@ class _ChecksState extends State<Checks> {
                   warning(item)
                       ? Icons.warning_amber_rounded
                       : Icons.circle_outlined,
-                  color: warning(item) ? amber : null,
+                  color: warning(item)
+                      ? Theme.of(context).colorScheme.tertiary
+                      : null,
                   size: 20,
                 ),
                 onTap: () => setState(() => selected = item.id),
@@ -233,9 +235,9 @@ class _ChecksState extends State<Checks> {
                 Expanded(
                   child: TextField(
                     controller: search,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       prefixIcon: Icon(Icons.search),
-                      hintText: 'Название, ID или статус',
+                      hintText: context.t('search'),
                       border: OutlineInputBorder(),
                     ),
                     onChanged: (v) => setState(() {
@@ -246,7 +248,7 @@ class _ChecksState extends State<Checks> {
                 ),
                 const SizedBox(width: 14),
                 FilterChip(
-                  label: const Text('Проблемы'),
+                  label: Text(context.t('issues')),
                   selected: onlyWarnings,
                   onSelected: (v) => setState(() {
                     onlyWarnings = v;
@@ -258,7 +260,7 @@ class _ChecksState extends State<Checks> {
             const SizedBox(height: 16),
             Expanded(
               child: row == null
-                  ? const Center(child: Text('Нет результатов'))
+                  ? Center(child: Text(context.t('empty')))
                   : narrow
                   ? list
                   : Row(

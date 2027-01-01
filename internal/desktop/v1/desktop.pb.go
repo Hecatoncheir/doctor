@@ -582,6 +582,175 @@ func (x *Metric) GetUnit() string {
 	return ""
 }
 
+// Пустой запрос читает настройки. Изменения принимает только владелец окна.
+type AppearanceRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Owner         string                 `protobuf:"bytes,1,opt,name=owner,proto3" json:"owner,omitempty"`
+	Language      string                 `protobuf:"bytes,2,opt,name=language,proto3" json:"language,omitempty"`
+	Theme         string                 `protobuf:"bytes,3,opt,name=theme,proto3" json:"theme,omitempty"`
+	Mode          string                 `protobuf:"bytes,4,opt,name=mode,proto3" json:"mode,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AppearanceRequest) Reset() {
+	*x = AppearanceRequest{}
+	mi := &file_desktop_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AppearanceRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AppearanceRequest) ProtoMessage() {}
+
+func (x *AppearanceRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_desktop_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AppearanceRequest.ProtoReflect.Descriptor instead.
+func (*AppearanceRequest) Descriptor() ([]byte, []int) {
+	return file_desktop_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *AppearanceRequest) GetOwner() string {
+	if x != nil {
+		return x.Owner
+	}
+	return ""
+}
+
+func (x *AppearanceRequest) GetLanguage() string {
+	if x != nil {
+		return x.Language
+	}
+	return ""
+}
+
+func (x *AppearanceRequest) GetTheme() string {
+	if x != nil {
+		return x.Theme
+	}
+	return ""
+}
+
+func (x *AppearanceRequest) GetMode() string {
+	if x != nil {
+		return x.Mode
+	}
+	return ""
+}
+
+type AppearanceSettings struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Language      string                 `protobuf:"bytes,1,opt,name=language,proto3" json:"language,omitempty"`
+	Theme         string                 `protobuf:"bytes,2,opt,name=theme,proto3" json:"theme,omitempty"`
+	Mode          string                 `protobuf:"bytes,3,opt,name=mode,proto3" json:"mode,omitempty"`
+	Languages     map[string]string      `protobuf:"bytes,4,rep,name=languages,proto3" json:"languages,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	Themes        map[string]string      `protobuf:"bytes,5,rep,name=themes,proto3" json:"themes,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	Colors        map[string]string      `protobuf:"bytes,6,rep,name=colors,proto3" json:"colors,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	Messages      map[string]string      `protobuf:"bytes,7,rep,name=messages,proto3" json:"messages,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	Warnings      []string               `protobuf:"bytes,8,rep,name=warnings,proto3" json:"warnings,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AppearanceSettings) Reset() {
+	*x = AppearanceSettings{}
+	mi := &file_desktop_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AppearanceSettings) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AppearanceSettings) ProtoMessage() {}
+
+func (x *AppearanceSettings) ProtoReflect() protoreflect.Message {
+	mi := &file_desktop_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AppearanceSettings.ProtoReflect.Descriptor instead.
+func (*AppearanceSettings) Descriptor() ([]byte, []int) {
+	return file_desktop_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *AppearanceSettings) GetLanguage() string {
+	if x != nil {
+		return x.Language
+	}
+	return ""
+}
+
+func (x *AppearanceSettings) GetTheme() string {
+	if x != nil {
+		return x.Theme
+	}
+	return ""
+}
+
+func (x *AppearanceSettings) GetMode() string {
+	if x != nil {
+		return x.Mode
+	}
+	return ""
+}
+
+func (x *AppearanceSettings) GetLanguages() map[string]string {
+	if x != nil {
+		return x.Languages
+	}
+	return nil
+}
+
+func (x *AppearanceSettings) GetThemes() map[string]string {
+	if x != nil {
+		return x.Themes
+	}
+	return nil
+}
+
+func (x *AppearanceSettings) GetColors() map[string]string {
+	if x != nil {
+		return x.Colors
+	}
+	return nil
+}
+
+func (x *AppearanceSettings) GetMessages() map[string]string {
+	if x != nil {
+		return x.Messages
+	}
+	return nil
+}
+
+func (x *AppearanceSettings) GetWarnings() []string {
+	if x != nil {
+		return x.Warnings
+	}
+	return nil
+}
+
 var File_desktop_proto protoreflect.FileDescriptor
 
 const file_desktop_proto_rawDesc = "" +
@@ -642,8 +811,36 @@ const file_desktop_proto_rawDesc = "" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05label\x18\x02 \x01(\tR\x05label\x12\x14\n" +
 	"\x05value\x18\x03 \x01(\x01R\x05value\x12\x12\n" +
-	"\x04unit\x18\x04 \x01(\tR\x04unit2\xce\x01\n" +
-	"\aDesktop\x12>\n" +
+	"\x04unit\x18\x04 \x01(\tR\x04unit\"o\n" +
+	"\x11AppearanceRequest\x12\x14\n" +
+	"\x05owner\x18\x01 \x01(\tR\x05owner\x12\x1a\n" +
+	"\blanguage\x18\x02 \x01(\tR\blanguage\x12\x14\n" +
+	"\x05theme\x18\x03 \x01(\tR\x05theme\x12\x12\n" +
+	"\x04mode\x18\x04 \x01(\tR\x04mode\"\xa2\x05\n" +
+	"\x12AppearanceSettings\x12\x1a\n" +
+	"\blanguage\x18\x01 \x01(\tR\blanguage\x12\x14\n" +
+	"\x05theme\x18\x02 \x01(\tR\x05theme\x12\x12\n" +
+	"\x04mode\x18\x03 \x01(\tR\x04mode\x12R\n" +
+	"\tlanguages\x18\x04 \x03(\v24.doctor.desktop.v1.AppearanceSettings.LanguagesEntryR\tlanguages\x12I\n" +
+	"\x06themes\x18\x05 \x03(\v21.doctor.desktop.v1.AppearanceSettings.ThemesEntryR\x06themes\x12I\n" +
+	"\x06colors\x18\x06 \x03(\v21.doctor.desktop.v1.AppearanceSettings.ColorsEntryR\x06colors\x12O\n" +
+	"\bmessages\x18\a \x03(\v23.doctor.desktop.v1.AppearanceSettings.MessagesEntryR\bmessages\x12\x1a\n" +
+	"\bwarnings\x18\b \x03(\tR\bwarnings\x1a<\n" +
+	"\x0eLanguagesEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1a9\n" +
+	"\vThemesEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1a9\n" +
+	"\vColorsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1a;\n" +
+	"\rMessagesEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x012\xa9\x02\n" +
+	"\aDesktop\x12Y\n" +
+	"\n" +
+	"Appearance\x12$.doctor.desktop.v1.AppearanceRequest\x1a%.doctor.desktop.v1.AppearanceSettings\x12>\n" +
 	"\x05Watch\x12\x19.doctor.desktop.v1.Cursor\x1a\x18.doctor.desktop.v1.Event0\x01\x12;\n" +
 	"\aPublish\x12\x18.doctor.desktop.v1.Event\x1a\x16.doctor.desktop.v1.Ack\x12F\n" +
 	"\x05Check\x12\x1f.doctor.desktop.v1.CheckRequest\x1a\x1a.doctor.desktop.v1.Reading0\x01B>Z<github.com/Hecatoncheir/doctor/internal/desktop/v1;desktopv1b\x06proto3"
@@ -661,32 +858,44 @@ func file_desktop_proto_rawDescGZIP() []byte {
 }
 
 var file_desktop_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_desktop_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
+var file_desktop_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
 var file_desktop_proto_goTypes = []any{
-	(Event_Phase)(0),     // 0: doctor.desktop.v1.Event.Phase
-	(*Cursor)(nil),       // 1: doctor.desktop.v1.Cursor
-	(*Ack)(nil),          // 2: doctor.desktop.v1.Ack
-	(*Event)(nil),        // 3: doctor.desktop.v1.Event
-	(*CheckRequest)(nil), // 4: doctor.desktop.v1.CheckRequest
-	(*Reading)(nil),      // 5: doctor.desktop.v1.Reading
-	(*Metric)(nil),       // 6: doctor.desktop.v1.Metric
+	(Event_Phase)(0),           // 0: doctor.desktop.v1.Event.Phase
+	(*Cursor)(nil),             // 1: doctor.desktop.v1.Cursor
+	(*Ack)(nil),                // 2: doctor.desktop.v1.Ack
+	(*Event)(nil),              // 3: doctor.desktop.v1.Event
+	(*CheckRequest)(nil),       // 4: doctor.desktop.v1.CheckRequest
+	(*Reading)(nil),            // 5: doctor.desktop.v1.Reading
+	(*Metric)(nil),             // 6: doctor.desktop.v1.Metric
+	(*AppearanceRequest)(nil),  // 7: doctor.desktop.v1.AppearanceRequest
+	(*AppearanceSettings)(nil), // 8: doctor.desktop.v1.AppearanceSettings
+	nil,                        // 9: doctor.desktop.v1.AppearanceSettings.LanguagesEntry
+	nil,                        // 10: doctor.desktop.v1.AppearanceSettings.ThemesEntry
+	nil,                        // 11: doctor.desktop.v1.AppearanceSettings.ColorsEntry
+	nil,                        // 12: doctor.desktop.v1.AppearanceSettings.MessagesEntry
 }
 var file_desktop_proto_depIdxs = []int32{
-	0, // 0: doctor.desktop.v1.Event.phase:type_name -> doctor.desktop.v1.Event.Phase
-	5, // 1: doctor.desktop.v1.Event.reading:type_name -> doctor.desktop.v1.Reading
-	5, // 2: doctor.desktop.v1.Event.catalog:type_name -> doctor.desktop.v1.Reading
-	6, // 3: doctor.desktop.v1.Reading.metrics:type_name -> doctor.desktop.v1.Metric
-	1, // 4: doctor.desktop.v1.Desktop.Watch:input_type -> doctor.desktop.v1.Cursor
-	3, // 5: doctor.desktop.v1.Desktop.Publish:input_type -> doctor.desktop.v1.Event
-	4, // 6: doctor.desktop.v1.Desktop.Check:input_type -> doctor.desktop.v1.CheckRequest
-	3, // 7: doctor.desktop.v1.Desktop.Watch:output_type -> doctor.desktop.v1.Event
-	2, // 8: doctor.desktop.v1.Desktop.Publish:output_type -> doctor.desktop.v1.Ack
-	5, // 9: doctor.desktop.v1.Desktop.Check:output_type -> doctor.desktop.v1.Reading
-	7, // [7:10] is the sub-list for method output_type
-	4, // [4:7] is the sub-list for method input_type
-	4, // [4:4] is the sub-list for extension type_name
-	4, // [4:4] is the sub-list for extension extendee
-	0, // [0:4] is the sub-list for field type_name
+	0,  // 0: doctor.desktop.v1.Event.phase:type_name -> doctor.desktop.v1.Event.Phase
+	5,  // 1: doctor.desktop.v1.Event.reading:type_name -> doctor.desktop.v1.Reading
+	5,  // 2: doctor.desktop.v1.Event.catalog:type_name -> doctor.desktop.v1.Reading
+	6,  // 3: doctor.desktop.v1.Reading.metrics:type_name -> doctor.desktop.v1.Metric
+	9,  // 4: doctor.desktop.v1.AppearanceSettings.languages:type_name -> doctor.desktop.v1.AppearanceSettings.LanguagesEntry
+	10, // 5: doctor.desktop.v1.AppearanceSettings.themes:type_name -> doctor.desktop.v1.AppearanceSettings.ThemesEntry
+	11, // 6: doctor.desktop.v1.AppearanceSettings.colors:type_name -> doctor.desktop.v1.AppearanceSettings.ColorsEntry
+	12, // 7: doctor.desktop.v1.AppearanceSettings.messages:type_name -> doctor.desktop.v1.AppearanceSettings.MessagesEntry
+	7,  // 8: doctor.desktop.v1.Desktop.Appearance:input_type -> doctor.desktop.v1.AppearanceRequest
+	1,  // 9: doctor.desktop.v1.Desktop.Watch:input_type -> doctor.desktop.v1.Cursor
+	3,  // 10: doctor.desktop.v1.Desktop.Publish:input_type -> doctor.desktop.v1.Event
+	4,  // 11: doctor.desktop.v1.Desktop.Check:input_type -> doctor.desktop.v1.CheckRequest
+	8,  // 12: doctor.desktop.v1.Desktop.Appearance:output_type -> doctor.desktop.v1.AppearanceSettings
+	3,  // 13: doctor.desktop.v1.Desktop.Watch:output_type -> doctor.desktop.v1.Event
+	2,  // 14: doctor.desktop.v1.Desktop.Publish:output_type -> doctor.desktop.v1.Ack
+	5,  // 15: doctor.desktop.v1.Desktop.Check:output_type -> doctor.desktop.v1.Reading
+	12, // [12:16] is the sub-list for method output_type
+	8,  // [8:12] is the sub-list for method input_type
+	8,  // [8:8] is the sub-list for extension type_name
+	8,  // [8:8] is the sub-list for extension extendee
+	0,  // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_desktop_proto_init() }
@@ -701,7 +910,7 @@ func file_desktop_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_desktop_proto_rawDesc), len(file_desktop_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   6,
+			NumMessages:   12,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
