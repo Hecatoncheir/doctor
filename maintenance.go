@@ -198,7 +198,11 @@ func maintenanceUI(ctx context.Context, a *app.App) error {
 		return err
 	}
 	if (r.Target == "orphans" || r.Target == "dev" || r.Target == "shaders") && len(p.Details) > 0 {
-		ids, err := ui.Choose(a.Style, t("maintenance.select"), nil, options(p.DisplayDetails()...), true)
+		choices := p.Choices
+		if r.Target == "orphans" {
+			choices = p.DisplayDetails()
+		}
+		ids, err := ui.Choose(a.Style, t("maintenance.select"), nil, options(choices...), true)
 		if err != nil || len(ids) == 0 {
 			return err
 		}

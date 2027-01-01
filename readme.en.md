@@ -393,7 +393,7 @@ Open **Updates and cleanup** in the terminal menu. In the CLI, `updates` checks 
 | `doctor update system` | Perform a full Arch upgrade with yay -Syu or sudo pacman -Syu |
 | `doctor update managers` | If pacman, yay, or flatpak has an update, offer a full Arch upgrade and list the other affected packages |
 | `doctor update flatpak` | Update user applications and runtimes. Use flatpak-system for a system-wide installation |
-| `doctor clean` or `doctor clean summary` | Estimate archive counts and total pacman and yay cache size only |
+| `doctor clean` or `doctor clean summary` | Estimate pacman and yay archives and project free space per filesystem including eligible Go and pip files older than 30 days. JSON `forecast` shows available space before and after cleanup and the remaining gap to 10%. No deletion |
 | `doctor clean cache` | Clean the configured pacman cache directories, keeping the newest version of each package |
 | `doctor clean yay` | Apply the same rule to archives in the default yay build directory |
 | `doctor clean orphans` | List unused dependencies. To remove packages, specify their names after orphans |

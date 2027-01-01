@@ -11,6 +11,7 @@ import (
 	"github.com/Hecatoncheir/doctor/internal/app"
 	"github.com/Hecatoncheir/doctor/internal/background"
 	"github.com/Hecatoncheir/doctor/internal/catalog"
+	"github.com/Hecatoncheir/doctor/internal/host"
 	"github.com/Hecatoncheir/doctor/internal/maintenance"
 	"github.com/Hecatoncheir/doctor/internal/presentation"
 	"github.com/Hecatoncheir/doctor/internal/repository"
@@ -76,13 +77,32 @@ func buildPlan(ctx context.Context, a *app.App, r request) (plan, error) {
 	case "clean":
 		if r.Target == "dev" || r.Target == "shaders" {
 			cp, err := workstation.Plan(ctx, r.Target, r.Names)
-			return plan{Title: a.Style.Text("cache." + r.Target), Details: cp.Details, Apply: cp.Apply}, err
+			p := plan{Title: a.Style.Text("cache." + r.Target), Details: cp.Details, Choices: cp.Details, Apply: cp.Apply, Files: cp.Files}
+			return forecast(a.Style, p), err
 		}
 		if r.Target == "history" {
 			return historyClean(ctx, a, r.Names)
 		}
 		p, err := system.Clean(ctx, r.Target, r.Names)
-		return system.Checked(p, r.Target, false), err
+		if err != nil {
+			return plan{}, err
+		}
+		if r.Target == "summary" {
+			// Полный обход кешей разработки выполняется только по явному запросу.
+			for _, id := range []string{"go", "pip"} {
+				dev, err := workstation.Plan(ctx, "dev", []string{id})
+				if ctx.Err() != nil {
+					return plan{}, ctx.Err()
+				}
+				if err != nil {
+					p.Details = append(p.Details, id+" · "+a.Style.Text("cache.excluded"))
+					continue
+				}
+				p.Files.Merge(dev.Files)
+				p.Details = append(p.Details, dev.Details...)
+			}
+		}
+		return forecast(a.Style, system.Checked(p, r.Target, false)), nil
 	case "install":
 		if r.Target == "official" {
 			return officialPlan(a, r.Names)
@@ -106,6 +126,23 @@ func buildPlan(ctx context.Context, a *app.App, r request) (plan, error) {
 		return settingsPlan(a, r)
 	}
 	return plan{}, fmt.Errorf("неизвестное действие %q", r.Action)
+}
+
+func forecast(style presentation.Style, p plan) plan {
+	if len(p.Files) == 0 {
+		return p
+	}
+	mounts, err := host.LocalMounts()
+	rows, missing := p.Files.Project(mounts)
+	p.Forecast = rows
+	p.Files = nil
+	for _, row := range rows {
+		p.Details = append(p.Details, row.Describe(style))
+	}
+	if err != nil || missing {
+		p.Details = append(p.Details, style.Text("cache.partial"))
+	}
+	return p
 }
 
 func settingsPlan(a *app.App, r request) (plan, error) {

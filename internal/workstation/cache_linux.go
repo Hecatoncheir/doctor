@@ -15,6 +15,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/Hecatoncheir/doctor/internal/reclaim"
 )
 
 type location struct {
@@ -44,17 +46,18 @@ type candidate struct {
 	bytes, mtime int64
 }
 type scan struct {
-	root   *os.Root
-	seen   map[inode]bool
-	files  map[string]candidate
-	sizes  map[int64][]string
-	data   Data
-	cutoff time.Time
-	count  int
+	eligible reclaim.Files
+	root     *os.Root
+	seen     map[inode]bool
+	files    map[string]candidate
+	sizes    map[int64][]string
+	data     Data
+	cutoff   time.Time
+	count    int
 }
 
 func inspect(ctx context.Context, home, group string, ids []string, cutoff time.Time) (scan, error) {
-	s := scan{seen: map[inode]bool{}, files: map[string]candidate{}, sizes: map[int64][]string{}, data: newData(), cutoff: cutoff}
+	s := scan{eligible: reclaim.Files{}, seen: map[inode]bool{}, files: map[string]candidate{}, sizes: map[int64][]string{}, data: newData(), cutoff: cutoff}
 	root, err := os.OpenRoot(home)
 	if err != nil {
 		return s, err
@@ -141,6 +144,7 @@ func (s *scan) walk(ctx context.Context, loc location) error {
 		}
 		rel := strings.TrimPrefix(path, loc.path+"/")
 		if loc.allow != nil && stat.Nlink == 1 && info.ModTime().Before(s.cutoff) && loc.allow.MatchString(rel) {
+			s.eligible.Add(loc.id, info)
 			s.files[path] = candidate{key, info.Size(), info.ModTime().UnixNano()}
 			s.data.Values[loc.id+".eligible"] += info.Size()
 		}
@@ -225,7 +229,7 @@ func cleanup(ctx context.Context, home, group string, ids []string) (Cleanup, er
 	if err != nil {
 		return Cleanup{}, err
 	}
-	var plan Cleanup
+	plan := Cleanup{Files: before.eligible}
 	for _, l := range caches[group] {
 		if l.allow != nil && (len(ids) == 0 || slices.Contains(ids, l.id)) {
 			plan.Details = append(plan.Details, fmt.Sprintf("%s · ~/%s · %d B", l.id, l.path, before.data.Values[l.id+".eligible"]))

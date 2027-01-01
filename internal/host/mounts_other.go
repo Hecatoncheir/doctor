@@ -7,6 +7,6 @@ import (
 	p "github.com/Hecatoncheir/doctor/sdk/protocol"
 )
 
-func localMounts() ([]p.Mount, error) {
+func LocalMounts() ([]p.Mount, error) {
 	return nil, errors.New("для этой ОС нет источника данных")
 }

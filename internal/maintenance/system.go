@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -14,10 +15,14 @@ import (
 
 	"github.com/Hecatoncheir/doctor/internal/packages"
 	"github.com/Hecatoncheir/doctor/internal/presentation"
+	"github.com/Hecatoncheir/doctor/internal/reclaim"
 	p "github.com/Hecatoncheir/doctor/sdk/protocol"
 )
 
 type Plan struct {
+	Choices  []string           `json:"-"`
+	Forecast []reclaim.Forecast `json:"forecast,omitempty"`
+	Files    reclaim.Files      `json:"-"`
 	Operation
 	Result   *p.Result                   `json:"-"`
 	Cleanup  *Cleanup                    `json:"cleanup,omitempty"`
@@ -235,16 +240,26 @@ func (s System) cache(ctx context.Context, scope string) (Plan, error) {
 		cmd = cmd[1:]
 	}
 	preview := func(ctx context.Context) (string, error) {
-		return s.Read(ctx, "paccache", append([]string{"-d", "-v"}, args...)...)
+		return s.Read(ctx, "paccache", append([]string{"-d", "-vv", "-z"}, args...)...)
 	}
 	data, err := preview(ctx)
 	if err != nil {
 		return Plan{}, err
 	}
-	if data == "" || strings.Contains(data, "no candidate packages found") {
+	if data == "" || strings.HasPrefix(data, "==> no candidate packages found") {
 		return Plan{Title: s.Style.Text("cache.none")}, nil
 	}
-	p := s.action(s.Style.Text("cache.remove"), strings.Split(data, "\n"), append(cmd, args...)...)
+	files := reclaim.Files{}
+	var names []string
+	_, err = measure(data, map[string]bool{}, func(path string, info os.FileInfo) {
+		files.Add(cacheName(scope), info)
+		names = append(names, filepath.Base(path))
+	})
+	if err != nil {
+		return Plan{}, err
+	}
+	p := s.action(s.Style.Text("cache.remove"), names, append(cmd, args...)...)
+	p.Files = files
 	return recheck(p, preview, data), nil
 }
 

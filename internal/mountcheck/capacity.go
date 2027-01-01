@@ -70,15 +70,17 @@ func status(free float64) string {
 
 // Округляем вверх до сотых ГиБ. Дробную часть считаем отдельно во избежание переполнения.
 func spaceNeeded(total, available uint64) string {
+	const gib = 1 << 30
+	delta := Needed(total, available)
+	hundredths := delta/gib*100 + (delta%gib*100+gib-1)/gib
+	return fmt.Sprintf("%d.%02d", hundredths/100, hundredths%100)
+}
+
+// Needed возвращает число байтов, недостающее до 10% свободного места.
+func Needed(total, available uint64) uint64 {
 	goal := total / 10
 	if total%10 != 0 {
 		goal++
 	}
-	if available >= goal {
-		return "0.00"
-	}
-	const gib = 1 << 30
-	delta := goal - available
-	hundredths := delta/gib*100 + (delta%gib*100+gib-1)/gib
-	return fmt.Sprintf("%d.%02d", hundredths/100, hundredths%100)
+	return goal - min(goal, available)
 }

@@ -178,7 +178,7 @@ func (s *Sample) read(ctx context.Context, name string) (any, error) {
 	case "storage.trim":
 		return trimStatus(ctx)
 	case "storage.mounts":
-		s.mountOnce.Do(func() { s.mounts, s.mountErr = localMounts() })
+		s.mountOnce.Do(func() { s.mounts, s.mountErr = LocalMounts() })
 		return s.mounts, s.mountErr
 	case "storage.io":
 		return diskSample(ctx)

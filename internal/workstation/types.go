@@ -1,7 +1,11 @@
 // Package workstation собирает факты для отдельных наборов doctor-checks.
 package workstation
 
-import "context"
+import (
+	"context"
+
+	"github.com/Hecatoncheir/doctor/internal/reclaim"
+)
 
 type Data struct {
 	Present map[string]bool  `json:"present"`
@@ -26,6 +30,7 @@ func Heavy(key string) bool {
 }
 
 type Cleanup struct {
+	Files   reclaim.Files
 	Details []string
 	Apply   func(context.Context) error
 }

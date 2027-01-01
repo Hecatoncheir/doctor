@@ -3,6 +3,8 @@ package maintenance
 import (
 	"context"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -45,7 +47,11 @@ func TestFullUpdate(t *testing.T) {
 }
 
 func TestNoImplicitCleanup(t *testing.T) {
-	data := map[string]string{"pacman": "go\ncmake", "paccache": "cache-v1"}
+	file := filepath.Join(t.TempDir(), "cache-v1")
+	if err := os.WriteFile(file, []byte("pkg"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	data := map[string]string{"pacman": "go\ncmake", "paccache": "head\n" + file + "\x00\nend"}
 	s, called := mockSystem(t, data)
 	p, err := s.Clean(t.Context(), "orphans", nil)
 	if err != nil || p.Apply != nil || len(p.Details) != 2 {
@@ -68,7 +74,7 @@ func TestNoImplicitCleanup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	data["paccache"] = "other"
+	data["paccache"] += "other"
 	if p.Apply(t.Context()) == nil || *called != "" {
 		t.Fatal("устаревший план")
 	}

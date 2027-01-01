@@ -8,7 +8,7 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-func localMounts() ([]p.Mount, error) {
+func LocalMounts() ([]p.Mount, error) {
 	data, err := os.ReadFile("/proc/self/mountinfo")
 	if err != nil {
 		return nil, err

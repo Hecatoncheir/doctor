@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/Hecatoncheir/doctor/internal/presentation"
+	"github.com/Hecatoncheir/doctor/internal/reclaim"
 )
 
 // CacheSize учитывает размер файлов подписей, но считает только архивы.
@@ -65,26 +66,30 @@ func cacheArgs(scope string) ([]string, error) {
 	return args, nil
 }
 
+func cacheName(scope string) string {
+	if scope == "yay" {
+		return "yay"
+	}
+	return "pacman"
+}
+
 func (s System) summary(ctx context.Context) (Plan, error) {
 	c := &Cleanup{Sources: map[string]CacheSize{}}
 	seen := map[string]bool{}
-	p := Plan{Cleanup: c}
+	p := Plan{Cleanup: c, Files: reclaim.Files{}}
 	for _, scope := range []string{"cache", "yay"} {
 		args, err := cacheArgs(scope)
 		if err != nil {
 			return Plan{}, err
 		}
-		name := "pacman"
-		if scope == "yay" {
-			name = "yay"
-		}
+		name := cacheName(scope)
 		var size CacheSize
 		if len(args) > 0 {
 			data, err := s.Read(ctx, "paccache", append([]string{"-d", "-vv", "-z"}, args...)...)
 			if err != nil {
 				return Plan{}, fmt.Errorf("%s: %w", name, err)
 			}
-			size, err = measure(data, seen)
+			size, err = measure(data, seen, func(_ string, info os.FileInfo) { p.Files.Add(name, info) })
 			if err != nil {
 				return Plan{}, fmt.Errorf("%s: %w", name, err)
 			}
@@ -98,7 +103,7 @@ func (s System) summary(ctx context.Context) (Plan, error) {
 	return p, nil
 }
 
-func measure(data string, seen map[string]bool) (CacheSize, error) {
+func measure(data string, seen map[string]bool, visit func(string, os.FileInfo)) (CacheSize, error) {
 	var size CacheSize
 	if strings.HasPrefix(data, "==> no candidate packages found") {
 		return size, nil
@@ -125,6 +130,7 @@ func measure(data string, seen map[string]bool) (CacheSize, error) {
 			return size, fmt.Errorf("ожидался обычный файл %q", path)
 		}
 		seen[path] = true
+		visit(path, info)
 		if !strings.HasSuffix(path, ".sig") {
 			size.Archives++
 		}

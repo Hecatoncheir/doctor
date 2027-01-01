@@ -46,7 +46,7 @@ func TestCleanup(t *testing.T) {
 		t.Fatal("неизвестный объект")
 	}
 	preview, err := cleanup(ctx, home, "dev", nil)
-	if err != nil || preview.Apply != nil || len(preview.Details) != 2 {
+	if err != nil || preview.Apply != nil || len(preview.Details) != 2 || len(preview.Files) != 1 {
 		t.Fatal(err, preview)
 	}
 	apply := func(group, id string) Cleanup {
