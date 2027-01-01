@@ -35,7 +35,7 @@ func missing(in sdk.Input) sdk.Result {
 func evaluate(in sdk.Input, id string) sdk.Result {
 	switch id {
 	case "system.kernel", "system.journal", "system.coredumps", "system.watchdog":
-		return events(in, id)
+		return Events(in, id)
 	case "system.services.user", "system.timers":
 		return units(in, id)
 	case "system.restart", "system.zombies":
@@ -67,7 +67,7 @@ func counted(label string, n int) sdk.Result {
 	return r
 }
 
-func events(in sdk.Input, id string) sdk.Result {
+func Events(in sdk.Input, id string) sdk.Result {
 	v, err := sdk.Fact[[]facts.EventGroup](in, id)
 	if err != nil || v == nil {
 		return missing(in)
@@ -82,7 +82,15 @@ func events(in sdk.Input, id string) sdk.Result {
 		details = append(details, fmt.Sprintf("%s × %d · %s — %s", g.Kind, g.Count, g.First, g.Last))
 	}
 	r := counted(in.Text("events", "События в последних 5000 записях текущей загрузки"), total)
-	r.Details = details
+	if id == "hardware.usb.events" && total > 0 {
+		r.Status = "INFO"
+		for _, event := range v {
+			if event.Count >= 3 {
+				r.Status = "WARN"
+			}
+		}
+	}
+	r.Details = details[:min(60, len(details))]
 	return r
 }
 

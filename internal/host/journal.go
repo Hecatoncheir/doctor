@@ -10,18 +10,21 @@ import (
 
 // Модули получают только сводные счётчики из одной выборки, без строк журнала.
 type kernelEvents struct {
+	groups   eventGroups
+	err      error
 	oom      *int
 	graphics *p.GraphicsEvents
 	storage  map[string]int
 }
 
 func readEvents(ctx context.Context) *kernelEvents {
-	data, err := run(ctx, "journalctl", "-k", "-b", "--no-pager", "-q", "-o", "cat", "-n", "5000")
-	if err != nil || len(data) == 0 {
-		return &kernelEvents{}
+	var messages strings.Builder
+	groups, err := readSystemEvents(ctx, &messages)
+	if err != nil {
+		return &kernelEvents{err: err}
 	}
-	log := string(data)
-	return &kernelEvents{oom: new(oomMessages(log)), graphics: parseGraphicsEvents(log), storage: storageErrors(log)}
+	log := messages.String()
+	return &kernelEvents{groups: groups, oom: new(oomMessages(log)), graphics: parseGraphicsEvents(log), storage: storageErrors(log)}
 }
 
 var diskPatterns = []struct {

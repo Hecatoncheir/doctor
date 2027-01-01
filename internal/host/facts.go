@@ -54,6 +54,8 @@ func (s System) Applies(m p.Manifest) bool {
 
 func Known(name string) bool {
 	switch name {
+	case "hardware.usb.events", "audio.errors", "hardware.fans", "hardware.cooling", "hardware.board", "hardware.pcie", "hardware.bluetooth", "hardware.usb", "audio.pipewire", "hardware.firmware", "power.battery", "power.peripherals", "power.profile":
+		return true
 	case "network.interfaces", "network.gateway", "network.dns", "network.internet", "network.latency", "network.traffic", "network.wifi", "network.vpn", "network.proxy", "network.mtu", "network.ipv6":
 		return true
 	case "arch.kernel", "arch.dkms", "arch.initramfs", "arch.reboot", "arch.pacnew", "arch.aur", "arch.foreign", "arch.updates", "arch.orphans", "arch.cache", "arch.ignored", "arch.rebuild", "arch.integrity", "arch.mirrors", "arch.keyring":
@@ -174,7 +176,7 @@ func (s *Sample) read(ctx context.Context, name string) (any, error) {
 		default:
 			return s.gpus.readings, nil
 		}
-	case "graphics.events", "storage.errors", "memory.oom":
+	case "graphics.events", "storage.errors", "memory.oom", "system.kernel", "system.watchdog", "hardware.usb.events":
 		s.journalOnce.Do(func() { s.journal = readEvents(ctx) })
 		if name == "memory.oom" {
 			return p.OOM{Kills: vmCounters()["oom_kill"], Recent: s.journal.oom}, nil
@@ -182,7 +184,10 @@ func (s *Sample) read(ctx context.Context, name string) (any, error) {
 		if name == "storage.errors" {
 			return s.journal.storage, nil
 		}
-		return s.journal.graphics, nil
+		if name == "graphics.events" {
+			return s.journal.graphics, nil
+		}
+		return s.journal.groups[name], s.journal.err
 	case "storage.fstab":
 		return fstab()
 	case "graphics.session":
@@ -236,8 +241,10 @@ func (s *Sample) read(ctx context.Context, name string) (any, error) {
 		}
 		s.growthOnce.Do(func() { s.growth, s.growthErr = s.History.measure(ctx) })
 		return s.growth, s.growthErr
-	case "system.kernel", "system.journal", "system.coredumps", "system.watchdog":
-		s.eventsOnce.Do(func() { s.events, s.eventsErr = readSystemEvents(ctx) })
+	case "hardware.fans", "hardware.cooling", "hardware.board", "hardware.pcie", "hardware.bluetooth", "hardware.usb", "audio.pipewire", "hardware.firmware", "power.battery", "power.peripherals", "power.profile":
+		return devices(ctx, name)
+	case "audio.errors", "system.journal", "system.coredumps":
+		s.eventsOnce.Do(func() { s.events, s.eventsErr = readSystemEvents(ctx, nil) })
 		return s.events[name], s.eventsErr
 	case "system.services.user", "system.timers":
 		return systemUnits(ctx, name == "system.services.user")

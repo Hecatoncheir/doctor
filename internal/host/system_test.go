@@ -13,7 +13,7 @@ func TestEventPrivacy(t *testing.T) {
 {"__REALTIME_TIMESTAMP":"1000000","_TRANSPORT":"kernel","MESSAGE":"watchdog: soft lockup","PRIORITY":"3"}
 {"__REALTIME_TIMESTAMP":"4000000","MESSAGE_ID":"fc2e22bc6ee647b6b90729ab34a250b1","PRIORITY":"3"}
 {"__REALTIME_TIMESTAMP":"5000000","MESSAGE":"user_secret","PRIORITY":"6"}`
-	groups, err := groupEvents([]byte(raw))
+	groups, err := parseJournal([]byte(raw), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -28,9 +28,15 @@ func TestEventPrivacy(t *testing.T) {
 		t.Fatal(string(out))
 	}
 	for _, bad := range []string{"", "{}", raw + "\n{"} {
-		if _, err := groupEvents([]byte(bad)); err == nil {
+		if _, err := parseJournal([]byte(bad), nil); err == nil {
 			t.Fatal("принята неполная выборка")
 		}
+	}
+}
+
+func TestKernelKind(t *testing.T) {
+	if kernelKind("rtw89_8852ce: failed to setup pci mapping") != "rtw89" || kernelKind("virt/tdx: tdx") != "virt/tdx" {
+		t.Fatal("не выделены группы ошибок драйвера и виртуализации")
 	}
 }
 

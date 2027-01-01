@@ -49,6 +49,19 @@
         "network.proxy":{"type":"array","items":{"enum":["HTTP_PROXY","HTTPS_PROXY","ALL_PROXY","NO_PROXY"]}},
         "network.traffic":{"type":"array","items":{"type":"object","required":["name","rx_bytes_sec","tx_bytes_sec"],"properties":{"name":{"type":"string","minLength":1},"rx_bytes_sec":{"type":"number","minimum":0},"tx_bytes_sec":{"type":"number","minimum":0}}}},
         "network.wifi":{"type":"array","items":{"type":"object","required":["name","quality","signal"],"properties":{"name":{"type":"string","minLength":1},"quality":{"type":"number","minimum":0},"signal":{"type":"number"}}}},
+        "audio.errors":{"$ref":"#/$defs/events"},
+        "audio.pipewire":{"$ref":"#/$defs/devices"},
+        "hardware.bluetooth":{"$ref":"#/$defs/devices"},
+        "hardware.board":{"$ref":"#/$defs/devices"},
+        "hardware.cooling":{"$ref":"#/$defs/devices"},
+        "hardware.fans":{"$ref":"#/$defs/devices"},
+        "hardware.firmware":{"$ref":"#/$defs/devices"},
+        "hardware.pcie":{"$ref":"#/$defs/devices"},
+        "hardware.usb":{"$ref":"#/$defs/devices"},
+        "hardware.usb.events":{"$ref":"#/$defs/events"},
+        "power.battery":{"$ref":"#/$defs/devices"},
+        "power.peripherals":{"$ref":"#/$defs/devices"},
+        "power.profile":{"$ref":"#/$defs/devices"},
         "gpu.devices":{"type":"array","items":{"type":"object","required":["pci","vendor","model"],"properties":{
           "pci":{"type":"string"},"vendor":{"type":"string"},"model":{"type":"string"},
           "driver":{"type":"string"},"kernel":{"type":"string"},"nvml":{"type":"string"}
@@ -165,6 +178,9 @@
     }
   },
   "$defs": {
+    "devices":{"type":"array","items":{"type":"object","required":["name"],"properties":{
+      "name":{"type":"string","minLength":1},"state":{"type":"string"},"values":{"type":"object","additionalProperties":{"type":"number"}}
+    }}},
     "links":{"type":"array","items":{"type":"object","required":["name","up","mtu","addresses"],"properties":{"name":{"type":"string","minLength":1},"up":{"type":"boolean"},"mtu":{"type":"integer","minimum":0},"addresses":{"type":"array","items":{"type":"string","minLength":1}}}}},
     "routes":{"type":"object","required":["online","ipv6","ipv6_address","gateways","tunnels"],"properties":{"online":{"type":"boolean"},"ipv6":{"type":"boolean"},"ipv6_address":{"type":"boolean"},"gateways":{"type":"array","items":{"type":"string","minLength":1}},"tunnels":{"type":"object","additionalProperties":{"type":"integer","minimum":0}}}},
     "probe":{"type":"object","required":["state"],"properties":{"state":{"type":"string","minLength":1},"code":{"type":"integer","minimum":0},"sent":{"type":"integer","minimum":0},"received":{"type":"integer","minimum":0},"milliseconds":{"type":"number","minimum":0}}},

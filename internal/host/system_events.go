@@ -16,19 +16,23 @@ import (
 )
 
 type journalRow struct {
-	Stamp     string          `json:"__REALTIME_TIMESTAMP"`
-	Transport string          `json:"_TRANSPORT"`
-	Level     string          `json:"PRIORITY"`
-	MessageID string          `json:"MESSAGE_ID"`
-	Message   json.RawMessage `json:"MESSAGE"`
+	Identifier string          `json:"SYSLOG_IDENTIFIER"`
+	Stamp      string          `json:"__REALTIME_TIMESTAMP"`
+	Transport  string          `json:"_TRANSPORT"`
+	Level      string          `json:"PRIORITY"`
+	MessageID  string          `json:"MESSAGE_ID"`
+	Message    json.RawMessage `json:"MESSAGE"`
 }
 
 type eventGroups map[string][]facts.EventGroup
 
-func readSystemEvents(ctx context.Context) (eventGroups, error) {
+func readSystemEvents(ctx context.Context, kernel *strings.Builder) (eventGroups, error) {
 	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "journalctl", "-b", "--no-pager", "-n", "5000", "-o", "json", "--output-fields=MESSAGE,MESSAGE_ID,_TRANSPORT,PRIORITY")
+	cmd := exec.CommandContext(ctx, "journalctl", "-b", "--no-pager", "-n", "5000", "-o", "json", "--output-fields=MESSAGE,MESSAGE_ID,_TRANSPORT,PRIORITY,SYSLOG_IDENTIFIER")
+	if kernel != nil {
+		cmd.Args = append(cmd.Args, "-k")
+	}
 	cmd.Env = append(os.Environ(), "LC_ALL=C")
 	cmd.WaitDelay = time.Second
 	var out, diagnostic limitedOutput
@@ -38,7 +42,7 @@ func readSystemEvents(ctx context.Context) (eventGroups, error) {
 	if err := cmd.Run(); err != nil || diagnostic.buf.Len() > 0 {
 		return nil, fmt.Errorf("journalctl: нет полной выборки текущей загрузки")
 	}
-	return groupEvents(out.buf.Bytes())
+	return parseJournal(out.buf.Bytes(), kernel)
 }
 
 type limitedOutput struct {
@@ -53,8 +57,8 @@ func (o *limitedOutput) Write(data []byte) (int, error) {
 	return o.buf.Write(data)
 }
 
-func groupEvents(data []byte) (eventGroups, error) {
-	groups := eventGroups{"system.kernel": {}, "system.journal": {}, "system.watchdog": {}, "system.coredumps": {}}
+func parseJournal(data []byte, kernel *strings.Builder) (eventGroups, error) {
+	groups := eventGroups{"audio.errors": {}, "hardware.usb.events": {}, "system.kernel": {}, "system.journal": {}, "system.watchdog": {}, "system.coredumps": {}}
 	if len(bytes.TrimSpace(data)) == 0 {
 		return nil, fmt.Errorf("журнал недоступен")
 	}
@@ -68,18 +72,32 @@ func groupEvents(data []byte) (eventGroups, error) {
 			return nil, fmt.Errorf("journalctl: нет времени события")
 		}
 		when := time.UnixMicro(stamp).UTC().Format(time.RFC3339)
-		groups.addRow(row, when)
+		var msg string
+		_ = json.Unmarshal(row.Message, &msg)
+		if kernel != nil && row.Transport == "kernel" {
+			kernel.WriteString(msg)
+			kernel.WriteByte('\n')
+		}
+		groups.addRow(row, when, strings.ToLower(msg))
 	}
 	return groups, nil
 }
 
-func (groups eventGroups) addRow(row journalRow, when string) {
+func (groups eventGroups) addRow(row journalRow, when, msg string) {
 	if row.MessageID == "fc2e22bc6ee647b6b90729ab34a250b1" {
 		groups.record("system.coredumps", "coredump", when)
 	}
-	var msg string
-	_ = json.Unmarshal(row.Message, &msg)
-	msg = strings.ToLower(msg)
+	if row.Identifier == "pipewire" || row.Identifier == "wireplumber" || row.Identifier == "pipewire-pulse" {
+		if strings.Contains(msg, "xrun") || strings.Contains(msg, "underrun") || (len(row.Level) == 1 && row.Level >= "0" && row.Level <= "3") {
+			groups.record("audio.errors", row.Identifier, when)
+		}
+	}
+	if row.Transport == "kernel" && strings.HasPrefix(msg, "usb ") {
+		port, _, ok := strings.Cut(strings.TrimPrefix(msg, "usb "), ": usb disconnect")
+		if ok && usbPort.MatchString(port) {
+			groups.record("hardware.usb.events", port, when)
+		}
+	}
 	if row.Transport == "kernel" {
 		for _, kind := range []string{"soft lockup", "hard lockup", "blocked for more than", "rcu stall", "detected stalls"} {
 			if strings.Contains(msg, kind) {
@@ -92,7 +110,9 @@ func (groups eventGroups) addRow(row journalRow, when string) {
 		return
 	}
 	if row.Transport == "kernel" {
-		groups.record("system.kernel", kernelKind(msg), when)
+		if strings.TrimSpace(msg) != "" {
+			groups.record("system.kernel", kernelKind(msg), when)
+		}
 		return
 	}
 	level := []string{"emerg", "alert", "crit", "err"}[row.Level[0]-'0']
@@ -100,7 +120,7 @@ func (groups eventGroups) addRow(row journalRow, when string) {
 }
 
 func kernelKind(msg string) string {
-	for _, kind := range []string{"out of memory", "i/o error", "acpi", "firmware", "usb", "nvme", "pcie", "gpu", "watchdog", "thermal", "segfault", "bluetooth", "drm"} {
+	for _, kind := range []string{"out of memory", "i/o error", "acpi", "firmware", "usb", "nvme", "pcie", "rtw89", "iwlwifi", "ath11k", "ath12k", "virt/tdx", "gpu", "watchdog", "thermal", "segfault", "bluetooth", "drm"} {
 		if strings.Contains(msg, kind) {
 			return kind
 		}
