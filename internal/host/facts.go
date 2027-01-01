@@ -54,6 +54,8 @@ func (s System) Applies(m p.Manifest) bool {
 
 func Known(name string) bool {
 	switch name {
+	case "security.secureboot", "security.tpm", "security.firewall", "security.autoupdates", "security.encryption", "security.lsm", "security.audit", "security.certificates", "security.backups":
+		return true
 	case "hardware.usb.events", "audio.errors", "hardware.fans", "hardware.cooling", "hardware.board", "hardware.pcie", "hardware.bluetooth", "hardware.usb", "audio.pipewire", "hardware.firmware", "power.battery", "power.peripherals", "power.profile":
 		return true
 	case "network.interfaces", "network.gateway", "network.dns", "network.internet", "network.latency", "network.traffic", "network.wifi", "network.vpn", "network.proxy", "network.mtu", "network.ipv6":
@@ -98,7 +100,7 @@ func ValidateSource(m p.Manifest, name string) error {
 		return fmt.Errorf("%s запрашивает неизвестный источник %q", m.ID, name)
 	}
 	switch name {
-	case "arch.aur", "arch.updates", "arch.mirrors", "network.dns", "network.internet", "network.latency":
+	case "security.audit", "arch.aur", "arch.updates", "arch.mirrors", "network.dns", "network.internet", "network.latency":
 		if m.Execution == nil || !m.Execution.Network {
 			return fmt.Errorf("%s требует разрешения сети", name)
 		}
@@ -137,6 +139,9 @@ func (s *Sample) read(ctx context.Context, name string) (any, error) {
 	}
 	if s.OS != "linux" {
 		return nil, fmt.Errorf("для этой ОС нет источника данных")
+	}
+	if strings.HasPrefix(name, "security.") {
+		return security(ctx, name)
 	}
 	if strings.HasPrefix(name, "network.") {
 		return s.network.read(ctx, name)

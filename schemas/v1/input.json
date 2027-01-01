@@ -62,6 +62,15 @@
         "power.battery":{"$ref":"#/$defs/devices"},
         "power.peripherals":{"$ref":"#/$defs/devices"},
         "power.profile":{"$ref":"#/$defs/devices"},
+        "security.secureboot":{"$ref":"#/$defs/devices"},
+        "security.tpm":{"$ref":"#/$defs/devices"},
+        "security.firewall":{"$ref":"#/$defs/devices"},
+        "security.autoupdates":{"$ref":"#/$defs/devices"},
+        "security.encryption":{"$ref":"#/$defs/devices"},
+        "security.lsm":{"$ref":"#/$defs/devices"},
+        "security.audit":{"$ref":"#/$defs/devices"},
+        "security.certificates":{"$ref":"#/$defs/devices"},
+        "security.backups":{"$ref":"#/$defs/devices"},
         "gpu.devices":{"type":"array","items":{"type":"object","required":["pci","vendor","model"],"properties":{
           "pci":{"type":"string"},"vendor":{"type":"string"},"model":{"type":"string"},
           "driver":{"type":"string"},"kernel":{"type":"string"},"nvml":{"type":"string"}
