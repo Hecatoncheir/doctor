@@ -52,6 +52,49 @@ List<List<pb.Event>> groupEvents(List<pb.Event> events) {
   return groups.values.toList();
 }
 
+class CopyInstructions extends StatelessWidget {
+  const CopyInstructions(this.session, {super.key});
+  final DoctorSession session;
+
+  Future<void> copy(BuildContext context) async {
+    final text = session.mcpInstructions;
+    try {
+      await Clipboard.setData(ClipboardData(text: text));
+    } on PlatformException {
+      if (!context.mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Выделите и скопируйте инструкцию вручную'),
+          content: SingleChildScrollView(child: SelectableText(text)),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Закрыть'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('Инструкция скопирована. Вставьте её в чат с ИИ.'),
+        ),
+      );
+  }
+
+  @override
+  Widget build(BuildContext context) => FilledButton.icon(
+    onPressed: () => copy(context),
+    icon: const Icon(Icons.copy_rounded, size: 18),
+    label: const Text('Скопировать инструкцию для ИИ'),
+  );
+}
+
 class Activity extends StatelessWidget {
   const Activity(this.events, {super.key, this.focused, required this.open});
   final ValueChanged<pb.Event> open;
@@ -62,7 +105,7 @@ class Activity extends StatelessWidget {
     if (events.isEmpty) {
       return const Center(
         child: Text(
-          'Здесь появятся обращения агентов к doctor mcp.\nПодключите сборку Doctor с поддержкой Desktop.',
+          'Здесь появятся действия ИИ через MCP.\nСкопируйте инструкцию и отправьте её в чат с ИИ для подключения Doctor.',
           textAlign: TextAlign.center,
         ),
       );

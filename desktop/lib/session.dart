@@ -24,6 +24,30 @@ double? percent(Reading? row) {
 }
 
 class DoctorSession extends ChangeNotifier {
+  String get executable =>
+      Platform.environment['DOCTOR_BIN'] ??
+      File(Platform.resolvedExecutable).parent.uri
+          .resolve('doctor')
+          .toFilePath();
+
+  String get mcpInstructions {
+    final command = executable;
+    final path = command.contains(Platform.pathSeparator)
+        ? File(command).absolute.path
+        : command;
+    final config = jsonEncode({
+      'command': path,
+      'args': ['mcp'],
+    });
+    return '''Подключи локальный MCP-сервер Doctor к текущему ИИ-клиенту для моего пользователя.
+Имя сервера — doctor. Используй транспорт stdio и следующие параметры запуска в формате JSON.
+$config
+
+Используй формат настроек этого клиента. В Codex это раздел [mcp_servers.doctor]. Сначала проверь существующее подключение. Если оно уже настроено, обнови только команду и аргументы при необходимости. Сохрани остальные настройки и не создавай дубликат.
+
+Запускай сервер без повышения прав, в том же пользовательском сеансе, что и Doctor Desktop. Переподключи сервер и вызови doctor_list через MCP. Сообщи версию Doctor и число доступных проверок. Если нет доступа к настройкам или нужен перезапуск клиента, объясни, что мне сделать для завершения подключения. Не применяй планы и не изменяй систему.''';
+  }
+
   final rows = <String, Reading>{};
   final events = <Event>[];
   final cursor = Cursor();
@@ -127,12 +151,7 @@ class DoctorSession extends ChangeNotifier {
 
   Future<void> _start() async {
     if (_process != null) return;
-    final bin =
-        Platform.environment['DOCTOR_BIN'] ??
-        File(Platform.resolvedExecutable).parent.uri
-            .resolve('doctor')
-            .toFilePath();
-    final process = await Process.start(bin, ['desktop']);
+    final process = await Process.start(executable, ['desktop']);
     if (_closed) {
       process.kill();
       return;

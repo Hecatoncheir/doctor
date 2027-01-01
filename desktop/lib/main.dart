@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'package:flutter/services.dart'
+    show Clipboard, ClipboardData, PlatformException;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -441,6 +443,16 @@ class _WorkspaceState extends State<Workspace> {
                                   session.paused ? 'Продолжить' : 'Пауза',
                                 ),
                               ),
+                            ] else if (page == Page.agent && w >= 860) ...[
+                              IconButton(
+                                tooltip: 'Запустить проверку',
+                                onPressed: session.online && !session.checking
+                                    ? () => session.run()
+                                    : null,
+                                icon: const Icon(Icons.play_arrow_rounded),
+                              ),
+                              const SizedBox(width: 12),
+                              CopyInstructions(session),
                             ] else
                               FilledButton.icon(
                                 onPressed: session.online && !session.checking
@@ -461,6 +473,14 @@ class _WorkspaceState extends State<Workspace> {
                               ),
                           ],
                         ),
+                        if (page == Page.agent && w < 860)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 12),
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: CopyInstructions(session),
+                            ),
+                          ),
                         const SizedBox(height: 22),
                         if (session.checking)
                           const LinearProgressIndicator(minHeight: 2),
