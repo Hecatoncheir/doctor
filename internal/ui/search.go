@@ -61,10 +61,28 @@ func (m *menu) searchKey(k tea.KeyPressMsg) bool {
 }
 
 func (m *menu) find(step int) {
-	n := len(m.checks)
+	rows := m.checks
+	pos := m.cursor
+	if len(rows) > 0 && rows[pos].Group != "" && m.watch == nil {
+		id := strings.TrimPrefix(rows[pos].ID, "group:")
+		rows = m.original
+		for i, r := range rows {
+			if r.ID == id {
+				pos = i
+				break
+			}
+		}
+		if m.checks[m.cursor].header && step > 0 {
+			pos--
+		}
+	}
+	n := len(rows)
 	for i := 1; i <= n; i++ {
-		r := m.checks[(m.cursor+i*step+n)%n]
-		parts := []string{r.ID, r.Name, r.Status, r.Text}
+		r := rows[(pos+i*step+n)%n]
+		if r.ID == "" {
+			continue
+		}
+		parts := []string{r.Group, r.ID, r.Name, r.Status, r.Text}
 		parts = append(parts, r.Details...)
 		for _, tool := range r.Tools {
 			parts = append(parts, tool.Binary, tool.Description)

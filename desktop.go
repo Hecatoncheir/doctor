@@ -19,6 +19,9 @@ func desktopCheck(ctx context.Context, q *pb.CheckRequest, send func(*pb.Reading
 	}
 	defer a.Engine.Close(context.Background())
 	a.Settings.History.Enabled = false
+	if q.Group && (q.Live || q.Target == "") {
+		return fmt.Errorf("не указана проверка категории")
+	}
 	if q.Live {
 		return liveReadings(ctx, a, send)
 	}
@@ -39,7 +42,7 @@ func desktopCheck(ctx context.Context, q *pb.CheckRequest, send func(*pb.Reading
 		close(requests)
 		report = a.Dashboard(ctx, requests, notify)
 	} else {
-		report = a.RunWithProgress(ctx, target, notify)
+		report = a.RunSelection(ctx, target, q.Group, notify)
 	}
 	if failure != nil {
 		return failure

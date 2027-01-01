@@ -54,6 +54,8 @@ message Event {
 message CheckRequest {
   string target = 1;
   bool live = 2;
+  // Цель указывает на одну из проверок категории.
+  bool group = 3;
 }
 
 message Reading {

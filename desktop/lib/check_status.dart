@@ -40,11 +40,13 @@ class CheckGroup extends StatelessWidget {
   const CheckGroup(
     this.rows, {
     required this.closed,
+    required this.run,
     required this.toggle,
     super.key,
   });
   final List<pb.Reading> rows;
   final bool closed;
+  final VoidCallback? run;
   final VoidCallback toggle;
 
   String get status {
@@ -78,7 +80,7 @@ class CheckGroup extends StatelessWidget {
       child: InkWell(
         onTap: toggle,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10),
+          padding: const EdgeInsets.only(left: 10),
           child: Row(
             children: [
               Icon(closed ? Icons.chevron_right : Icons.expand_more, size: 19),
@@ -96,6 +98,11 @@ class CheckGroup extends StatelessWidget {
               Text(
                 total == 0 ? '${rows.length}' : '$done/$total',
                 style: mono.copyWith(color: c.onSurfaceVariant),
+              ),
+              IconButton(
+                tooltip: context.t('runGroup'),
+                onPressed: run,
+                icon: const Icon(Icons.play_arrow_rounded, size: 20),
               ),
             ],
           ),

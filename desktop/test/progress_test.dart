@@ -4,6 +4,26 @@ import 'package:doctor_desktop/session.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+class _RunSession extends DoctorSession {
+  String? target;
+  bool group = false;
+  @override
+  Future<void> runGroup(String member) async {
+    group = true;
+    target = member;
+    last = DateTime.now();
+    notifyListeners();
+  }
+
+  @override
+  Future<void> run([String id = '']) async {
+    group = false;
+    target = id;
+    last = DateTime.now();
+    notifyListeners();
+  }
+}
+
 void main() {
   test('Отмена вызова MCP останавливает только его индикаторы', () {
     final s = DoctorSession();
@@ -29,7 +49,7 @@ void main() {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = Size(width, 840);
       addTearDown(tester.view.reset);
-      final s = DoctorSession()..online = true;
+      final s = _RunSession()..online = true;
       void report(String id, String status) {
         s.accept(
           pb.Event(
@@ -62,6 +82,17 @@ void main() {
       await tester.pump();
       expect(find.text('1/3'), findsOneWidget);
       expect(find.byType(CircularProgressIndicator), findsWidgets);
+      final first = find.byKey(const ValueKey('check/cpu.1'));
+      final second = find.byKey(const ValueKey('check/cpu.2'));
+      expect(first, findsNothing);
+      await tester.tap(find.text('CPU'));
+      await tester.pump();
+      expect(
+        tester.getTopLeft(first).dy -
+            tester.getBottomLeft(find.byType(CheckGroup).first).dy,
+        8,
+      );
+      expect(tester.getTopLeft(second).dy - tester.getBottomLeft(first).dy, 8);
       expect(find.byIcon(Icons.block_rounded), findsOneWidget);
       expect(find.byIcon(Icons.circle_outlined), findsOneWidget);
       final field = tester.widget<TextField>(find.byType(TextField));
@@ -70,8 +101,7 @@ void main() {
       await tester.tap(find.text('CPU'));
       await tester.pump();
       expect(find.byKey(const ValueKey('check/cpu.2')), findsNothing);
-      await tester.tap(find.text('GPU'));
-      await tester.pump();
+
       final headers = find.byType(CheckGroup);
       final gap =
           tester.getTopLeft(headers.last).dy -
@@ -88,9 +118,22 @@ void main() {
       expect(find.text('3/3'), findsOneWidget);
       expect(find.byType(CircularProgressIndicator), findsNothing);
       expect(s.events.length, 4);
+      await tester.tap(find.byTooltip('Запустить категорию').first);
+      await tester.pumpAndSettle();
+      expect(s.group, isTrue);
+      expect(s.target, 'cpu.1');
+      expect(first, findsNothing);
       await tester.enterText(find.byType(TextField), 'SKIP');
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('check/cpu.4')), findsOneWidget);
+      final fourth = find.byKey(const ValueKey('check/cpu.4'));
+      expect(fourth, findsOneWidget);
+      await tester.tap(
+        find.descendant(of: fourth, matching: find.byType(IconButton)),
+      );
+      await tester.pumpAndSettle();
+      expect(s.group, isFalse);
+      expect(s.target, 'cpu.4');
+      expect(fourth, findsNothing);
       expect(find.byKey(const ValueKey('check/cpu.2')), findsNothing);
     });
   }

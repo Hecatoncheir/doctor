@@ -355,9 +355,11 @@ func (x *Event) GetCatalog() []*Reading {
 }
 
 type CheckRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Target        string                 `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
-	Live          bool                   `protobuf:"varint,2,opt,name=live,proto3" json:"live,omitempty"`
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Target string                 `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
+	Live   bool                   `protobuf:"varint,2,opt,name=live,proto3" json:"live,omitempty"`
+	// Цель указывает на одну из проверок категории.
+	Group         bool `protobuf:"varint,3,opt,name=group,proto3" json:"group,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -402,6 +404,13 @@ func (x *CheckRequest) GetTarget() string {
 func (x *CheckRequest) GetLive() bool {
 	if x != nil {
 		return x.Live
+	}
+	return false
+}
+
+func (x *CheckRequest) GetGroup() bool {
+	if x != nil {
+		return x.Group
 	}
 	return false
 }
@@ -800,10 +809,11 @@ const file_desktop_proto_rawDesc = "" +
 	"\bREPLACED\x10\b\x12\a\n" +
 	"\x03GAP\x10\t\x12\t\n" +
 	"\x05READY\x10\n" +
-	"\":\n" +
+	"\"P\n" +
 	"\fCheckRequest\x12\x16\n" +
 	"\x06target\x18\x01 \x01(\tR\x06target\x12\x12\n" +
-	"\x04live\x18\x02 \x01(\bR\x04live\"\xca\x02\n" +
+	"\x04live\x18\x02 \x01(\bR\x04live\x12\x14\n" +
+	"\x05group\x18\x03 \x01(\bR\x05group\"\xca\x02\n" +
 	"\aReading\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +

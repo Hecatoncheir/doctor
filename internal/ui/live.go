@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"time"
 
@@ -108,6 +109,10 @@ func (m menu) applyFrame(frame Frame) (tea.Model, tea.Cmd) {
 			delta = m.offset - m.sections[m.cursor].start
 		}
 		m.installer = frame.Installer
+		if m.hasRunning() && !slices.ContainsFunc(frame.Rows, func(r ReportLine) bool { return busy(r.Status) }) && len(m.opened) > 0 {
+			m.collapseGroups()
+			anchor = false
+		}
 		m.original = frame.Rows
 		m.layout()
 		if anchor && m.optionIndex() < 0 {

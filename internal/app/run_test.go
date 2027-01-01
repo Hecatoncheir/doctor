@@ -255,3 +255,38 @@ func TestRunForTool(t *testing.T) {
 		t.Fatal(r)
 	}
 }
+
+func TestSelectionDoesNotExpandPrefixes(t *testing.T) {
+	cpu, child, other, disabled := testEntry("cpu.load", 0), testEntry("cpu.load.extra", 0), testEntry("addon.one", 0), testEntry("cpu.off", 0)
+	cpu.Category = "cpu"
+	child.Category = "storage"
+	other.Category = "cpu"
+	disabled.Category = "cpu"
+	a := App{Catalog: &catalog.Catalog{Entries: []catalog.Entry{cpu, child, other, disabled}}, Settings: Settings{All: true, Selected: map[string]bool{disabled.ID: false}}}
+	a.Manager.Available = func(string) bool { return false }
+	single := a.RunSelection(t.Context(), cpu.ID, false, nil)
+	if len(single.Results) != 1 || single.Results[0].ID != cpu.ID {
+		t.Fatal(single)
+	}
+	category := a.RunSelection(t.Context(), cpu.ID, true, nil)
+	if len(category.Results) != 2 || category.Results[0].ID != cpu.ID || category.Results[1].ID != other.ID {
+		t.Fatal(category)
+	}
+	if r := a.RunSelection(t.Context(), "missing", true, nil); len(r.Results) != 0 || len(r.Errors) == 0 {
+		t.Fatal(r)
+	}
+}
+
+func TestGroupSkipsHeavyAndOtherCategories(t *testing.T) {
+	b := batch{report: Report{Results: []Item{
+		{ID: "a", Group: "CPU", Result: p.Result{Status: Manual}},
+		{ID: "b", Group: "CPU", Result: p.Result{Status: Manual}},
+		{ID: "c", Group: "GPU", Result: p.Result{Status: Manual}},
+	}}, byID: map[string]task{"a": {index: 0}, "b": {index: 1, heavy: true}, "c": {index: 2}}}
+	if !b.request("group:a") || len(b.tasks) != 1 || b.tasks[0].index != 0 || b.request("group:a") {
+		t.Fatal(b.tasks)
+	}
+	if !b.request("b") {
+		t.Fatal("не удалось запустить тяжёлую проверку отдельно")
+	}
+}

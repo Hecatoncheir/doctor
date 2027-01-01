@@ -90,19 +90,23 @@ func (a *App) Name(e catalog.Entry) string {
 	return e.Name
 }
 
-func (a *App) CheckGroup(e catalog.Entry) string {
-	category := e.Category
-	if e.ID == "system.memory" {
-		category = "memory"
+func categoryOf(e catalog.Entry) string {
+	if e.ID == "system.memory" && e.Category == "system" {
+		return "memory"
 	}
+	if e.Category == "" {
+		return "other"
+	}
+	return e.Category
+}
+
+func (a *App) CheckGroup(e catalog.Entry) string {
+	category := categoryOf(e)
 	key := "group." + category
 	if name := a.Style.Text(key); name != key {
 		return name
 	}
-	if category != "" {
-		return category
-	}
-	return a.Style.Text("group.other")
+	return category
 }
 
 type Item struct {

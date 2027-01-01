@@ -123,13 +123,14 @@ const CheckRequest$json = {
   '2': [
     {'1': 'target', '3': 1, '4': 1, '5': 9, '10': 'target'},
     {'1': 'live', '3': 2, '4': 1, '5': 8, '10': 'live'},
+    {'1': 'group', '3': 3, '4': 1, '5': 8, '10': 'group'},
   ],
 };
 
 /// Descriptor for `CheckRequest`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List checkRequestDescriptor = $convert.base64Decode(
     'CgxDaGVja1JlcXVlc3QSFgoGdGFyZ2V0GAEgASgJUgZ0YXJnZXQSEgoEbGl2ZRgCIAEoCFIEbG'
-    'l2ZQ==');
+    'l2ZRIUCgVncm91cBgDIAEoCFIFZ3JvdXA=');
 
 @$core.Deprecated('Use readingDescriptor instead')
 const Reading$json = {

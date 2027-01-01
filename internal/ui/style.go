@@ -77,12 +77,17 @@ func (m menu) screen(lines []string, selected int) tea.View {
 
 func (m menu) summary() string {
 	counts := map[string]int{}
-	for _, r := range m.checks {
+	n := 0
+	for _, r := range m.original {
+		if r.ID == "" {
+			continue
+		}
+		n++
 		counts[r.Status]++
 	}
 	counts["WAIT"] += counts["RUN"]
-	total := len(m.checks) - counts["MANUAL"]
-	parts := []string{fmt.Sprintf("%s · %d", m.style.Text("checks"), len(m.checks))}
+	total := n - counts["MANUAL"]
+	parts := []string{fmt.Sprintf("%s · %d", m.style.Text("checks"), n)}
 	if counts["WAIT"] > 0 {
 		parts = []string{fmt.Sprintf("%s · %d/%d", m.style.Text("run.progress"), total-counts["WAIT"], total)}
 	}

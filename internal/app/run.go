@@ -20,17 +20,19 @@ const (
 )
 
 type runOptions struct {
-	monitor    bool
-	dependency string
-	target     string
-	cached     map[string]p.Result
-	history    *host.RSSHistory
-	notify     func(Report)
-	requests   <-chan string
+	monitor         bool
+	exact, category string
+	dependency      string
+	target          string
+	cached          map[string]p.Result
+	history         *host.RSSHistory
+	notify          func(Report)
+	requests        <-chan string
 }
 
 type task struct {
 	index int
+	heavy bool
 	fresh bool
 	run   func(*host.Sample) p.Result
 }
@@ -49,6 +51,20 @@ func (a *App) Run(ctx context.Context, filter string) Report {
 // RunWithProgress сохраняет семантику разовой проверки и сообщает о готовых строках.
 func (a *App) RunWithProgress(ctx context.Context, filter string, notify func(Report)) Report {
 	return a.run(ctx, filter, runOptions{notify: notify})
+}
+
+// RunSelection запускает точный ID или включённые проверки его категории.
+// Для всей группы действуют ограничения массового запуска.
+func (a *App) RunSelection(ctx context.Context, id string, group bool, notify func(Report)) Report {
+	if id != "" && !group {
+		return a.run(ctx, id, runOptions{exact: id, notify: notify})
+	}
+	for _, e := range a.Entries {
+		if e.ID == id && a.System.Applies(e.Manifest) {
+			return a.run(ctx, "", runOptions{category: categoryOf(e), notify: notify})
+		}
+	}
+	return Report{Errors: []string{a.Style.Text("none")}}
 }
 
 // RunForTool ограничивает разовый отчёт модулями с указанной зависимостью.
@@ -88,6 +104,9 @@ func (a *App) run(ctx context.Context, filter string, opt runOptions) Report {
 	for _, e := range a.Entries {
 		if ctx.Err() != nil {
 			break
+		}
+		if opt.exact != "" && e.ID != opt.exact || opt.category != "" && categoryOf(e) != opt.category {
+			continue
 		}
 		if opt.dependency != "" && !slices.ContainsFunc(e.Tools, func(tool p.Tool) bool { return tool.Binary == opt.dependency }) {
 			continue
@@ -136,7 +155,7 @@ func (b *batch) plan(ctx context.Context, a *App, e catalog.Entry, filter string
 		return skipped(reason), nil
 	}
 	words := a.Style.Module(e.ID, e.Translations)
-	job := task{index: len(b.report.Results), run: func(sample *host.Sample) p.Result { return a.runOne(ctx, sample, e, words) }}
+	job := task{heavy: e.Execution != nil && e.Execution.Cost == "heavy", index: len(b.report.Results), run: func(sample *host.Sample) p.Result { return a.runOne(ctx, sample, e, words) }}
 	if opt.requests != nil {
 		b.byID[e.ID] = job
 	}
@@ -261,6 +280,9 @@ func (b *batch) execute(ctx context.Context, system host.System, opt runOptions)
 
 // Повторный запуск использует свежий замер и сохраняет остальные результаты.
 func (b *batch) request(id string) bool {
+	if member, group := strings.CutPrefix(id, "group:"); group {
+		return b.requestGroup(member)
+	}
 	job, ok := b.byID[id]
 	if !ok {
 		return false
@@ -279,6 +301,26 @@ func (b *batch) request(id string) bool {
 	job.fresh = true
 	b.tasks = append([]task{job}, b.tasks...)
 	return true
+}
+
+func (b *batch) requestGroup(member string) bool {
+	name := ""
+	for _, item := range b.report.Results {
+		if item.ID == member {
+			name = item.Group
+			break
+		}
+	}
+	if name == "" {
+		return false
+	}
+	changed := false
+	for _, item := range b.report.Results {
+		if item.Group == name && !b.byID[item.ID].heavy && b.request(item.ID) {
+			changed = true
+		}
+	}
+	return changed
 }
 
 // Одна программа может разблокировать несколько проверок. Остальные ждут явного запуска.

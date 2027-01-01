@@ -363,20 +363,25 @@ class DoctorSession extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> run([String target = '']) async {
+  Future<void> run([String target = '']) => _run(CheckRequest(target: target));
+
+  Future<void> runGroup(String member) =>
+      _run(CheckRequest(target: member, group: true));
+
+  Future<void> _run(CheckRequest request) async {
     if (!online || checking || _closed) return;
     checking = true;
     problem = null;
     final received = <String, Reading>{};
     notifyListeners();
     try {
-      await for (final row in _client!.check(CheckRequest(target: target))) {
+      await for (final row in _client!.check(request)) {
         if (_closed) return;
         received[row.id] = row;
         rows[row.id] = row;
         notifyListeners();
       }
-      if (target.isEmpty) {
+      if (request.target.isEmpty) {
         rows.removeWhere((id, _) => !received.containsKey(id));
       }
       last = DateTime.now();

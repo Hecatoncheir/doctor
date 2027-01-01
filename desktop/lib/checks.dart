@@ -15,7 +15,31 @@ class _ChecksState extends State<Checks> {
   bool onlyWarnings = false;
   final scroll = ScrollController();
   final search = TextEditingController();
-  final closed = <String>{};
+  final opened = <String>{};
+  final foldedSearch = <String>{};
+  bool wasChecking = false;
+  late DateTime? lastFinished = widget.session.last;
+  bool revealInitial = true;
+
+  bool get canRun => widget.session.online && !widget.session.checking;
+
+  void syncGroups(List<pb.Reading> rows) {
+    if ((wasChecking && !widget.session.checking) ||
+        lastFinished != widget.session.last) {
+      lastFinished = widget.session.last;
+      opened.clear();
+      foldedSearch.addAll(rows.map((r) => r.groupName));
+    }
+    wasChecking = widget.session.checking;
+    if (revealInitial && widget.initial != null) {
+      final match = rows.where((r) => r.id == widget.initial).firstOrNull;
+      if (match != null) {
+        opened.add(match.groupName);
+        revealInitial = false;
+      }
+    }
+  }
+
   bool positioned = false;
 
   void position(double offset) {
@@ -148,6 +172,7 @@ class _ChecksState extends State<Checks> {
   @override
   Widget build(BuildContext context) {
     final rows = filtered();
+    syncGroups(rows);
     final op = widget.operation;
     final content =
         op?.phase == pb.Event_Phase.STARTED &&
@@ -199,24 +224,34 @@ class _ChecksState extends State<Checks> {
       groups.putIfAbsent(item.groupName, () => []).add(item);
     }
     final tiles = <Widget>[];
+    const gap = 8.0;
+    final searching = query.isNotEmpty || onlyWarnings;
     double offset = 0;
+    void separate() {
+      if (tiles.isEmpty) return;
+      tiles.add(const SizedBox(height: gap));
+      offset += gap;
+    }
+
     for (final entry in groups.entries) {
       final name = entry.key;
       if (name.isNotEmpty) {
-        if (tiles.isNotEmpty) {
-          const gap = 8.0;
-          tiles.add(const SizedBox(height: gap));
-          offset += gap;
-        }
-        final folded = closed.contains(name);
+        separate();
+        final folded = searching
+            ? foldedSearch.contains(name)
+            : !opened.contains(name);
         tiles.add(
           SizedBox(
             height: 44,
             child: CheckGroup(
               entry.value,
               closed: folded,
+              run: canRun && !entry.value.any(isPending)
+                  ? () => widget.session.runGroup(entry.value.first.id)
+                  : null,
               toggle: () => setState(() {
-                if (!closed.remove(name)) closed.add(name);
+                final states = searching ? foldedSearch : opened;
+                if (!states.remove(name)) states.add(name);
               }),
             ),
           ),
@@ -225,6 +260,7 @@ class _ChecksState extends State<Checks> {
         if (folded) continue;
       }
       for (final item in entry.value) {
+        separate();
         if (item.id == selected) position(offset);
         tiles.add(
           SizedBox(
@@ -250,6 +286,16 @@ class _ChecksState extends State<Checks> {
                 overflow: TextOverflow.ellipsis,
               ),
               leading: CheckStatus(item.status),
+              trailing: IconButton(
+                tooltip: context.t('runOne'),
+                onPressed: canRun && !isPending(item)
+                    ? () {
+                        setState(() => selected = item.id);
+                        widget.session.run(item.id);
+                      }
+                    : null,
+                icon: const Icon(Icons.play_arrow_rounded, size: 20),
+              ),
               onTap: () => setState(() => selected = item.id),
             ),
           ),
@@ -285,6 +331,7 @@ class _ChecksState extends State<Checks> {
                       ),
                     ),
                     onChanged: (v) => setState(() {
+                      foldedSearch.clear();
                       query = v.toLowerCase();
                       selected = null;
                     }),
@@ -295,6 +342,7 @@ class _ChecksState extends State<Checks> {
                   label: Text(context.t('issues')),
                   selected: onlyWarnings,
                   onSelected: (v) => setState(() {
+                    foldedSearch.clear();
                     onlyWarnings = v;
                     selected = null;
                   }),

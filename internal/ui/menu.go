@@ -36,6 +36,7 @@ type Option struct {
 // ReportLine хранит строку отчёта и подробности, если их вернул модуль.
 type ReportLine struct {
 	ID, Status, Name, Text, Group string
+	header                        bool
 	Details                       []string
 	Tools                         []p.Tool
 	UsedPercent                   *float64
@@ -78,6 +79,7 @@ type menu struct {
 	lines        []string
 	sections     []section
 	expanded     map[string]bool
+	opened       map[string]bool
 	// Сначала идут проверки, затем команды меню.
 	cursor, width, height, offset int
 	multi, accepted               bool
@@ -203,10 +205,11 @@ func (m *menu) layout() {
 	}
 	m.lines = nil
 	m.sections = nil
+	rows := m.grouped()
 	if m.report {
 		m.checks = nil
 		m.notices = nil
-		for _, row := range m.original {
+		for _, row := range rows {
 			if row.ID != "" {
 				m.checks = append(m.checks, row)
 			} else {
@@ -221,15 +224,16 @@ func (m *menu) layout() {
 			return
 		}
 	}
-	for _, row := range m.original {
+	for _, row := range rows {
 		if row.ID == "" {
 			m.addBlock("", Clean(row.Text))
 			continue
 		}
-		if m.report && m.watch == nil {
-			if title := m.groupTitle(len(m.sections)); title != "" {
-				m.lines = append(m.lines, title)
-			}
+		if row.header {
+			start := len(m.lines)
+			m.addBlock("", m.paint("accent", row.Name)+"  "+m.status(row.Status))
+			m.sections = append(m.sections, section{id: row.ID, start: start, end: len(m.lines)})
+			continue
 		}
 		if !row.expandable() {
 			start := len(m.lines)
@@ -360,7 +364,7 @@ func (m menu) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.watch != nil && (name == "p" || name == "r") {
 			return m.updateMonitor(msg)
 		}
-		if m.sectionKey(name) {
+		if m.categoryKey(name) || m.sectionKey(name) {
 			return m, nil
 		}
 		switch name {
@@ -528,6 +532,8 @@ func (m menu) hint(width int) string {
 		key = "hint.menu"
 	case m.inDetails():
 		key = "hint.focus"
+	case m.report && m.cursor < len(m.checks) && m.checks[m.cursor].header:
+		key = "hint.group"
 	case m.panels():
 		key = "hint.split"
 	case width < 52:

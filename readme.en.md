@@ -294,6 +294,8 @@ In narrower windows, Doctor switches to a single report. Rows with details have 
 | Key | Action |
 |---|---|
 | ↑ / `k`, ↓ / `j` | Select a check or menu action |
+| Space on a category | Expand or collapse the category |
+| Enter on a category | Run enabled checks in the category. Start heavy checks individually |
 | Enter on a check | Run or repeat just that check |
 | Space on a check | Expand or collapse details |
 | → / `l` | Focus the first line of Details, even after scrolling |

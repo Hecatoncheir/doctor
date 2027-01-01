@@ -85,7 +85,7 @@ func TestMonitorKeys(t *testing.T) {
 func TestGroupedProgress(t *testing.T) {
 	for _, width := range []int{76, 120} {
 		m := resize(adaptive(), width, 24)
-		m.feed = &feed{ctx: t.Context()}
+		m.feed = &feed{ctx: t.Context(), requests: make(chan string, 1)}
 		rows := []ReportLine{
 			{ID: "cpu.load", Group: "CPU", Name: "Load", Status: "RUN"},
 			{ID: "cpu.temp", Group: "CPU", Name: "Temperature", Status: "WAIT"},
@@ -109,7 +109,7 @@ func TestGroupedProgress(t *testing.T) {
 		if m.View().Content == before || cmd == nil {
 			t.Fatal("индикатор остановился")
 		}
-		m = press(m, tea.KeyDown)
+		m = press(press(press(m, tea.KeySpace), tea.KeyDown), tea.KeyDown)
 		rows[0].Status = "PASS"
 		rows[1].Status = "RUN"
 		frame()
@@ -118,6 +118,22 @@ func TestGroupedProgress(t *testing.T) {
 		}
 		rows[1].Status = "WARN"
 		frame()
+		if len(m.checks) != 2 || m.cursor != 0 || !m.checks[0].header {
+			t.Fatal("категория осталась открытой")
+		}
+		_, launch := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+		if launch == nil {
+			t.Fatal("запуск недоступен")
+		}
+		launch()
+		if <-m.feed.requests != "group:cpu.load" {
+			t.Fatal("запущена другая категория")
+		}
+		m.search.query = "temperature"
+		m.find(1)
+		if m.checks[m.cursor].ID != "cpu.temp" {
+			t.Fatal("поиск в свёрнутых категориях")
+		}
 		next, cmd = m.Update(spinMsg{})
 		if next.(menu).spinning || cmd != nil || !strings.Contains(next.(menu).View().Content, "CPU  2/2") {
 			t.Fatal("индикатор не остановлен")

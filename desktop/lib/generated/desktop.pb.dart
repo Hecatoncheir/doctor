@@ -374,10 +374,12 @@ class CheckRequest extends $pb.GeneratedMessage {
   factory CheckRequest({
     $core.String? target,
     $core.bool? live,
+    $core.bool? group,
   }) {
     final result = CheckRequest._();
     if (target != null) result.target = target;
     if (live != null) result.live = live;
+    if (group != null) result.group = group;
     return result;
   }
 
@@ -397,6 +399,7 @@ class CheckRequest extends $pb.GeneratedMessage {
       createEmptyInstance: CheckRequest.$_createMessage)
     ..aOS(1, _omitFieldNames ? '' : 'target')
     ..aOB(2, _omitFieldNames ? '' : 'live')
+    ..aOB(3, _omitFieldNames ? '' : 'group')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -438,6 +441,16 @@ class CheckRequest extends $pb.GeneratedMessage {
   $core.bool hasLive() => $_has(1);
   @$pb.TagNumber(2)
   void clearLive() => $_clearField(2);
+
+  /// Цель указывает на одну из проверок категории.
+  @$pb.TagNumber(3)
+  $core.bool get group => $_getBF(2);
+  @$pb.TagNumber(3)
+  set group($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasGroup() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearGroup() => $_clearField(3);
 }
 
 class Reading extends $pb.GeneratedMessage {

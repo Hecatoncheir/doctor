@@ -89,7 +89,11 @@ func (m *menu) layoutPanels() {
 		i = m.previous
 	}
 	r := m.checks[i]
-	m.lines = wrap(r.Name+"  ·  "+r.ID, width)
+	title := r.Name
+	if !r.header {
+		title += "  ·  " + r.ID
+	}
+	m.lines = wrap(title, width)
 	for i := range m.lines {
 		m.lines[i] = m.paint("muted", m.lines[i])
 	}
@@ -169,9 +173,6 @@ func (m menu) split(body []string) []string {
 	selected := 0
 	var rows []string
 	for i := range m.checks {
-		if title := m.groupTitle(i); title != "" {
-			rows = append(rows, title)
-		}
 		if i == m.cursor {
 			selected = len(rows)
 		}

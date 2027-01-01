@@ -62,6 +62,18 @@ func (m menu) afterInstall(result installedMsg) (tea.Model, tea.Cmd) {
 }
 
 func (m *menu) focusCheck(id string) {
+	if m.watch == nil {
+		for _, r := range m.original {
+			if r.ID == id && r.Group != "" && !m.opened[r.Group] {
+				if m.opened == nil {
+					m.opened = map[string]bool{}
+				}
+				m.opened[r.Group] = true
+				m.layout()
+				break
+			}
+		}
+	}
 	for i, row := range m.checks {
 		if row.ID != id {
 			continue
