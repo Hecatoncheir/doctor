@@ -1,0 +1,177 @@
+// Package systemcheck содержит общие правила официальных WASM-проверок Linux.
+package systemcheck
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+
+	"github.com/Hecatoncheir/doctor/internal/facts"
+	"github.com/Hecatoncheir/doctor/sdk"
+)
+
+func Register(id, name, en string) {
+	words := map[string]string{
+		"name": en, "missing": "Source unavailable", "events": "Events in the last 5000 journal entries this boot",
+		"units": "Units", "failed": "Failed", "synced": "System clock synchronized", "unsynced": "Clock synchronization not confirmed",
+		"checked": "Checked", "skipped": "Unavailable", "zombies": "Zombies", "deleted": "Processes using deleted libraries",
+		"files": "File handles", "threads": "Threads", "boot": "From kernel start", "userspace": "Userspace", "slow": "Longest service activation", "sec": "s",
+	}
+	check := sdk.Check{
+		ID: id, Name: name, Version: "1.0.0", Category: "system", Platforms: []string{"linux"}, Profiles: []string{"system"},
+		Requires: []string{id}, Execution: &sdk.Execution{Cost: "periodic"},
+		Translations: sdk.Translations{"en": words}, Run: func(in sdk.Input) sdk.Result { return evaluate(in, id) },
+	}
+	if id != "system.boot" && id != "system.boot.slow" {
+		check.Monitoring = &sdk.Monitoring{Supported: true, Interval: 300}
+	}
+	sdk.Register(check)
+}
+
+func missing(in sdk.Input) sdk.Result {
+	return sdk.Unknown(in.Text("missing", "Источник недоступен"))
+}
+
+func evaluate(in sdk.Input, id string) sdk.Result {
+	switch id {
+	case "system.kernel", "system.journal", "system.coredumps", "system.watchdog":
+		return events(in, id)
+	case "system.services.user", "system.timers":
+		return units(in, id)
+	case "system.restart", "system.zombies":
+		return processes(in, id)
+	case "system.limits":
+		return limits(in, id)
+	case "system.boot":
+		return boot(in, id)
+	case "system.boot.slow":
+		return slow(in, id)
+	case "system.time":
+		v, err := sdk.Fact[*bool](in, id)
+		if err != nil || v == nil {
+			return missing(in)
+		}
+		if !*v {
+			return sdk.Warn(in.Text("unsynced", "Синхронизация часов не подтверждена"))
+		}
+		return sdk.Pass(in.Text("synced", "Системные часы синхронизированы"))
+	}
+	return missing(in)
+}
+
+func counted(label string, n int) sdk.Result {
+	r := sdk.Pass(fmt.Sprintf("%s · %d", label, n))
+	if n > 0 {
+		r.Status = "WARN"
+	}
+	return r
+}
+
+func events(in sdk.Input, id string) sdk.Result {
+	v, err := sdk.Fact[[]facts.EventGroup](in, id)
+	if err != nil || v == nil {
+		return missing(in)
+	}
+	total := 0
+	var details []string
+	for _, g := range v {
+		if g.Count < 1 || g.First == "" || g.Last < g.First {
+			return missing(in)
+		}
+		total += g.Count
+		details = append(details, fmt.Sprintf("%s × %d · %s — %s", g.Kind, g.Count, g.First, g.Last))
+	}
+	r := counted(in.Text("events", "События в последних 5000 записях текущей загрузки"), total)
+	r.Details = details
+	return r
+}
+
+func units(in sdk.Input, id string) sdk.Result {
+	v, err := sdk.Fact[facts.UnitState](in, id)
+	if err != nil || v.Failed == nil || v.Total < len(v.Failed) {
+		return missing(in)
+	}
+	r := counted(in.Text("failed", "С ошибкой"), len(v.Failed))
+	r.Message += fmt.Sprintf(" · %s %d", in.Text("units", "Всего"), v.Total)
+	r.Details = v.Failed[:min(40, len(v.Failed))]
+	return r
+}
+
+func processes(in sdk.Input, id string) sdk.Result {
+	v, err := sdk.Fact[facts.ProcessState](in, id)
+	if err != nil || v.Checked <= 0 || v.Count < 0 || v.Count > v.Checked {
+		return missing(in)
+	}
+	label := in.Text("zombies", "Зомби")
+	if id == "system.restart" {
+		label = in.Text("deleted", "Процессы с удалёнными библиотеками")
+	}
+	r := counted(label, v.Count)
+	r.Message += fmt.Sprintf(" · %s %d", in.Text("checked", "Проверено"), v.Checked)
+	if v.Skipped > 0 {
+		r.Message += fmt.Sprintf(" · %s %d", in.Text("skipped", "Недоступно"), v.Skipped)
+		if v.Count == 0 {
+			r.Status = "UNKNOWN"
+		}
+	}
+	var ids []string
+	for _, pid := range v.PIDs {
+		ids = append(ids, strconv.Itoa(pid))
+	}
+	if len(ids) > 0 {
+		r.Details = []string{"PID · " + strings.Join(ids, ", ")}
+	}
+	return r
+}
+
+func limits(in sdk.Input, id string) sdk.Result {
+	v, err := sdk.Fact[facts.Limits](in, id)
+	if err != nil || v.Files.Max == 0 || v.Threads.Max == 0 {
+		return missing(in)
+	}
+	r := sdk.Pass("")
+	var parts []string
+	for i, l := range []facts.Limit{v.Files, v.Threads} {
+		label := []string{in.Text("files", "Файловые дескрипторы"), in.Text("threads", "Потоки")}[i]
+		ratio := float64(l.Used) * 100 / float64(l.Max)
+		if ratio >= 90 {
+			r.Status = "WARN"
+		}
+		parts = append(parts, fmt.Sprintf("%s %.1f %%", label, ratio))
+		r.Details = append(r.Details, fmt.Sprintf("%s · %d / %d", label, l.Used, l.Max))
+		r.Metrics = append(r.Metrics, sdk.Metric{Key: []string{"files", "threads"}[i], Label: label, Value: ratio, Unit: "%", Kind: "gauge"})
+	}
+	r.Message = strings.Join(parts, " · ")
+	return r
+}
+
+func boot(in sdk.Input, id string) sdk.Result {
+	v, err := sdk.Fact[facts.Boot](in, id)
+	if err != nil || v.Total <= 0 || v.Userspace < 0 || v.Userspace > v.Total {
+		return missing(in)
+	}
+	sec := in.Text("sec", "с")
+	label := in.Text("boot", "От запуска ядра")
+	r := sdk.Info(fmt.Sprintf("%s %.2f %s · %s %.2f %s", label, v.Total, sec, in.Text("userspace", "Пользовательская среда"), v.Userspace, sec))
+	r.Metrics = []sdk.Metric{{Key: "boot.seconds", Label: label, Value: v.Total, Unit: "s", Kind: "gauge"}}
+	return r
+}
+
+func slow(in sdk.Input, id string) sdk.Result {
+	v, err := sdk.Fact[[]facts.StartupUnit](in, id)
+	if err != nil || len(v) == 0 {
+		return missing(in)
+	}
+	r := sdk.Info("")
+	for _, u := range v {
+		if u.Name == "" || u.Seconds < 0 {
+			return missing(in)
+		}
+		r.Details = append(r.Details, fmt.Sprintf("%s · %.3f %s", u.Name, u.Seconds, in.Text("sec", "с")))
+	}
+	r.Message = in.Text("slow", "Дольше всего запускалась служба") + " · " + r.Details[0]
+	if v[0].Seconds >= 30 {
+		r.Status = "WARN"
+	}
+	return r
+}

@@ -1,0 +1,96 @@
+package host
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestEventPrivacy(t *testing.T) {
+	raw := `{"__REALTIME_TIMESTAMP":"3000000","_TRANSPORT":"kernel","MESSAGE":"watchdog: soft lockup user_secret","PRIORITY":"3"}
+{"__REALTIME_TIMESTAMP":"1000000","_TRANSPORT":"kernel","MESSAGE":"watchdog: soft lockup","PRIORITY":"3"}
+{"__REALTIME_TIMESTAMP":"4000000","MESSAGE_ID":"fc2e22bc6ee647b6b90729ab34a250b1","PRIORITY":"3"}
+{"__REALTIME_TIMESTAMP":"5000000","MESSAGE":"user_secret","PRIORITY":"6"}`
+	groups, err := groupEvents([]byte(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"system.kernel", "system.watchdog"} {
+		v := groups[id]
+		if len(v) != 1 || v[0].Count != 2 || v[0].First != "1970-01-01T00:00:01Z" || v[0].Last != "1970-01-01T00:00:03Z" {
+			t.Fatal(v)
+		}
+	}
+	out, _ := json.Marshal(groups)
+	if strings.Contains(string(out), "secret") || len(groups["system.journal"]) != 1 || len(groups["system.coredumps"]) != 1 {
+		t.Fatal(string(out))
+	}
+	for _, bad := range []string{"", "{}", raw + "\n{"} {
+		if _, err := groupEvents([]byte(bad)); err == nil {
+			t.Fatal("принята неполная выборка")
+		}
+	}
+}
+
+func TestUnitSources(t *testing.T) {
+	v, err := unitState("a.timer loaded active waiting\nb.timer loaded failed failed")
+	if err != nil || v.Total != 2 || len(v.Failed) != 1 || v.Failed[0] != "b.timer" {
+		t.Fatal(v, err)
+	}
+	if _, err := unitState("invalid"); err == nil {
+		t.Fatal("ошибка формата")
+	}
+	b, err := parseBoot("UserspaceTimestampMonotonic=1500000\nFinishTimestampMonotonic=3000000")
+	if err != nil || b.Total != 3 || b.Userspace != 1.5 {
+		t.Fatal(b, err)
+	}
+	if _, err = parseBoot("FinishTimestampMonotonic=0"); err == nil {
+		t.Fatal("незавершённая загрузка")
+	}
+	units, err := parseBlame("3min 3.25s first.service\n1s a.target\n56ms second.service")
+	if err != nil || len(units) != 2 || units[0].Seconds != 183.25 || units[1].Seconds != 0.056 {
+		t.Fatal(units, err)
+	}
+	if _, err = parseBlame("?? a.service"); err == nil {
+		t.Fatal("неверное время")
+	}
+}
+
+func TestProcessSources(t *testing.T) {
+	root := t.TempDir()
+	write := func(file, data string) {
+		t.Helper()
+		path := filepath.Join(root, file)
+		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := resourceLimits(root); err == nil {
+		t.Fatal("нет лимитов")
+	}
+	if _, err := processFlags(t.Context(), root, true); err == nil {
+		t.Fatal("нет процессов")
+	}
+	write("sys/fs/file-nr", "40 2 100")
+	write("sys/kernel/threads-max", "500")
+	write("loadavg", "0 0 0 1/200 3")
+	lim, err := resourceLimits(root)
+	if err != nil || lim.Files.Used != 38 || lim.Threads.Used != 200 {
+		t.Fatal(lim, err)
+	}
+	write("1/stat", "1 (x) y) Z 0")
+	write("2/stat", "2 (z) R 1")
+	write("1/maps", "abc-de0 r-xp 0 00:01 1 /lib/a.so.2 (deleted)\n")
+	write("2/maps", "abc-de0 r--p 0 00:01 1 /lib/b.so (deleted)\n")
+	for _, libs := range []bool{false, true} {
+		v, err := processFlags(t.Context(), root, libs)
+		if err != nil || v.Checked != 2 || v.Count != 1 || v.PIDs[0] != 1 {
+			t.Fatal(v, err)
+		}
+	}
+}

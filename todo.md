@@ -146,11 +146,11 @@
   - [x] `memory.ecc`, `memory.modules` — доступные ошибки ECC, объём, тип и скорость передачи данных планок по SMBIOS.
   - [x] `memory.growth` — устойчивый рост RSS одного процесса по пяти замерам в мониторинге. Различать повторное использование PID и возможную утечку.
   - [ ] Сверить EDAC и SMBIOS на оборудовании с доступными счётчиками и таблицами. Проверить пороги роста RSS на длительных нагрузках.
-- [ ] [#31](https://github.com/Hecatoncheir/doctor/issues/31) **Стабильность, журналы и загрузка**
-  - [ ] `system.kernel`, `system.journal`, `system.coredumps`, `system.watchdog` — повторяющиеся ошибки, зависания и падения. Группировка по типу с количеством и временем первого и последнего события.
-  - [ ] `system.services.user`, `system.timers`, `system.time`, `system.restart` — пользовательские службы, таймеры, синхронизация часов и устаревшие библиотеки.
-  - [ ] `system.zombies`, `system.limits` — процессы-зомби, файловые дескрипторы и другие лимиты.
-  - [ ] `system.boot`, `system.boot.slow` — время загрузки и задерживающие её службы.
+- [x] [#31](https://github.com/Hecatoncheir/doctor/issues/31) **Стабильность, журналы и загрузка**
+  - [x] `system.kernel`, `system.journal`, `system.coredumps`, `system.watchdog` — повторяющиеся ошибки, зависания и падения. Группировка по типу с количеством и временем первого и последнего события.
+  - [x] `system.services.user`, `system.timers`, `system.time`, `system.restart` — пользовательские службы, таймеры, синхронизация часов и устаревшие библиотеки.
+  - [x] `system.zombies`, `system.limits` — процессы-зомби, файловые дескрипторы и другие лимиты.
+  - [x] `system.boot`, `system.boot.slow` — время загрузки и задерживающие её службы.
 - [ ] [#32](https://github.com/Hecatoncheir/doctor/issues/32) **Обновления и состояние Arch Linux**
   - [ ] `arch.kernel`, `arch.dkms`, `arch.initramfs`, `arch.reboot` — версии ядра, модули, образы загрузки и признаки необходимости перезагрузки.
   - [ ] `arch.pacnew`, `arch.aur`, `arch.foreign`, `arch.updates` — .pacnew/.pacsave, yay, сторонние пакеты, checkupdates.

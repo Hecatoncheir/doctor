@@ -54,6 +54,8 @@ func (s System) Applies(m p.Manifest) bool {
 
 func Known(name string) bool {
 	switch name {
+	case "system.kernel", "system.journal", "system.watchdog", "system.coredumps", "system.services.user", "system.timers", "system.time", "system.restart", "system.zombies", "system.limits", "system.boot", "system.boot.slow":
+		return true
 	case "memory.swap", "memory.zram", "memory.oom", "memory.ecc", "memory.modules", "memory.growth":
 		return true
 	case "storage.deleted", "storage.large", "storage.btrfs", "storage.snapshots", "storage.fstab", "storage.errors", "storage.smart", "storage.trim", "storage.mounts", "storage.io",
@@ -68,6 +70,9 @@ func Known(name string) bool {
 
 // Sample разделяется между параллельными проверками одного отчёта.
 type Sample struct {
+	eventsOnce                                           sync.Once
+	events                                               eventGroups
+	eventsErr                                            error
 	mounts                                               []p.Mount
 	mountErr                                             error
 	mountOnce, gpuOnce, journalOnce, memOnce, growthOnce sync.Once
@@ -214,6 +219,21 @@ func (s *Sample) read(ctx context.Context, name string) (any, error) {
 		}
 		s.growthOnce.Do(func() { s.growth, s.growthErr = s.History.measure(ctx) })
 		return s.growth, s.growthErr
+	case "system.kernel", "system.journal", "system.coredumps", "system.watchdog":
+		s.eventsOnce.Do(func() { s.events, s.eventsErr = readSystemEvents(ctx) })
+		return s.events[name], s.eventsErr
+	case "system.services.user", "system.timers":
+		return systemUnits(ctx, name == "system.services.user")
+	case "system.time":
+		return synchronized(ctx)
+	case "system.restart", "system.zombies":
+		return processFlags(ctx, "/proc", name == "system.restart")
+	case "system.limits":
+		return resourceLimits("/proc")
+	case "system.boot":
+		return bootTimes(ctx)
+	case "system.boot.slow":
+		return startupUnits(ctx)
 	case "system.failed":
 		return services(ctx)
 	case "hardware.temperatures", "hardware.sensors":

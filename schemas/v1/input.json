@@ -11,6 +11,18 @@
     "facts": {
       "type": "object",
       "properties": {
+        "system.kernel":{"$ref":"#/$defs/events"},
+        "system.journal":{"$ref":"#/$defs/events"},
+        "system.watchdog":{"$ref":"#/$defs/events"},
+        "system.coredumps":{"$ref":"#/$defs/events"},
+        "system.services.user":{"$ref":"#/$defs/units"},
+        "system.timers":{"$ref":"#/$defs/units"},
+        "system.restart":{"$ref":"#/$defs/processFlags"},
+        "system.zombies":{"$ref":"#/$defs/processFlags"},
+        "system.limits":{"type":"object","required":["files","threads"],"properties":{"files":{"$ref":"#/$defs/limit"},"threads":{"$ref":"#/$defs/limit"}}},
+        "system.time":{"type":"boolean"},
+        "system.boot":{"type":"object","required":["total_seconds","userspace_seconds"],"properties":{"total_seconds":{"type":"number","minimum":0},"userspace_seconds":{"type":"number","minimum":0}}},
+        "system.boot.slow":{"type":"array","items":{"type":"object","required":["name","seconds"],"properties":{"name":{"type":"string","minLength":1},"seconds":{"type":"number","minimum":0}}}},
         "gpu.devices":{"type":"array","items":{"type":"object","required":["pci","vendor","model"],"properties":{
           "pci":{"type":"string"},"vendor":{"type":"string"},"model":{"type":"string"},
           "driver":{"type":"string"},"kernel":{"type":"string"},"nvml":{"type":"string"}
@@ -127,6 +139,10 @@
     }
   },
   "$defs": {
+    "events":{"type":"array","items":{"type":"object","required":["kind","count","first","last"],"properties":{"kind":{"type":"string","minLength":1},"count":{"type":"integer","minimum":1},"first":{"type":"string","minLength":1},"last":{"type":"string","minLength":1}}}},
+    "units":{"type":"object","required":["total","failed"],"properties":{"total":{"type":"integer","minimum":0},"failed":{"type":"array","items":{"type":"string","minLength":1}}}},
+    "processFlags":{"type":"object","required":["checked","skipped","count"],"properties":{"checked":{"type":"integer","minimum":1},"skipped":{"type":"integer","minimum":0},"count":{"type":"integer","minimum":0},"pids":{"type":"array","items":{"type":"integer","minimum":1},"maxItems":25}}},
+    "limit":{"type":"object","required":["used","max"],"properties":{"used":{"type":"integer","minimum":0},"max":{"type":"integer","minimum":1}}},
     "diskItem":{"type":"object","required":["label","bytes"],"properties":{
       "label":{"type":"string"},"bytes":{"type":"integer","minimum":0}
     }},
