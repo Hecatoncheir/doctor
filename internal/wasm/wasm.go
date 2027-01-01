@@ -92,16 +92,22 @@ func (e *Engine) call(ctx context.Context, code wazero.CompiledModule, entry, op
 }
 
 func (e *Engine) Load(ctx context.Context, data []byte) (*Module, error) {
-	m := &Module{}
-	if err := isolated(ctx, data, "describe", nil, &m.Manifest); err != nil {
+	manifest, err := describe(ctx, data)
+	if err != nil {
 		return nil, err
 	}
-	if err := validate(m.Manifest); err != nil {
-		return nil, err
-	}
+	m := &Module{Manifest: manifest}
 	copyOfData := bytes.Clone(data)
 	m.external = func() ([]byte, error) { return copyOfData, nil }
 	return m, nil
+}
+
+func describe(ctx context.Context, data []byte) (p.Manifest, error) {
+	var m p.Manifest
+	if err := isolated(ctx, data, "describe", nil, &m); err != nil {
+		return m, err
+	}
+	return m, validate(m)
 }
 
 func (e *Engine) execute(ctx context.Context, m *Module, input p.Input, result *p.Result) error {
