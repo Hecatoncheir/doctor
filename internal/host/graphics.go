@@ -72,11 +72,17 @@ func localSession(data, uid string) string {
 }
 
 func displays(ctx context.Context) p.Displays {
+	wayland := graphicsSession(ctx) == "wayland"
+	if wayland {
+		if source, modes := waylandModes(ctx); len(modes) > 0 {
+			return p.Displays{Source: source, Outputs: modes}
+		}
+	}
 	if os.Getenv("DISPLAY") != "" {
 		out, err := run(ctx, "xrandr", "--current")
 		if modes := activeModes(string(out)); err == nil && len(modes) > 0 {
 			src := "XRandR"
-			if sessionType() == "wayland" {
+			if wayland {
 				src = "XWayland"
 			}
 			return p.Displays{Source: src, Outputs: modes}
@@ -113,7 +119,12 @@ func activeModes(data string) []string {
 		}
 		for _, rate := range f[1:] {
 			if strings.Contains(rate, "*") {
-				modes = append(modes, name+" · "+f[0]+" · "+strings.TrimRight(rate, "*+")+" Hz")
+				mode := name + " · " + f[0]
+				value := strings.TrimRight(rate, "*+")
+				if hz, err := strconv.ParseFloat(value, 64); err == nil && hz > 0 {
+					mode += " · " + value + " Hz"
+				}
+				modes = append(modes, mode)
 				name = ""
 				break
 			}

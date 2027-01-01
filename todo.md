@@ -130,7 +130,8 @@
   - [x] `gpu.nvidia.errors`, `graphics.drm` — NVIDIA Xid, DRM и тайм-ауты переключения кадров.
   - [x] `graphics.vulkan`, `graphics.opengl`, `graphics.displays`, `graphics.session` — системные ICD, рендерер GLX, режимы XRandR/XWayland, Wayland/X11.
   - [x] Сверить NVIDIA, XWayland и события DRM на рабочей станции. Проверить разбор данных AMD, Intel, Vulkan и OpenGL на тестовых примерах.
-  - [ ] Проверить на реальном оборудовании AMD и Intel, в сеансе X11, с установленными glxinfo и vulkaninfo. Добавить чтение физических режимов дисплеев под Wayland.
+  - [x] Читать физические режимы дисплеев под Wayland. Сверить GNOME Mutter на рабочей станции. Проверить X11, glxinfo и vulkaninfo через Xvfb и Mesa в Arch VM.
+  - [ ] Проверить на реальном оборудовании AMD и Intel.
 - [ ] [#30](https://github.com/Hecatoncheir/doctor/issues/30) **Накопители и файловые системы**
   - [x] `storage.mounts`, `storage.inodes`, `storage.io` — смонтированные локальные разделы, остаток inode, скорости и средние задержки чтения и записи.
   - [x] `storage.smart`, `storage.nvme`, `storage.trim` — SMART напрямую подключённых SATA SSD/HDD, износ, расшифровка флагов NVMe, температура и состояние контроллера из sysfs, поддержка discard и расписание fstrim.timer.
