@@ -154,7 +154,7 @@ func dashboard(ctx context.Context, a *app.App) error {
 		}
 		switch selected.Action {
 		case 2:
-			err = settings(a)
+			err = settings(ctx, a)
 		case 3:
 			raw := ask(t("git.url"))
 			if raw != "" {

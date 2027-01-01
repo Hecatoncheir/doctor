@@ -2,6 +2,12 @@
   "id": "ru",
   "name": "Русский",
   "messages": {
+    "background.on": "Включено",
+    "background.off": "Выключено",
+    "help.service": "  doctor service                  Локальный интерфейс для GUI",
+    "background": "Фоновое наблюдение",
+    "background.help": "Раз в 15 минут запускать разрешённые локальные проверки мониторинга. Первая выборка без уведомления. Отключение удалит таймер, службу и последние статусы.",
+    "help.background": "  doctor background [status|on|off]    Фоновое наблюдение",
     "brew.refresh": "Homebrew проверит и обновит себя и каталоги после подтверждения.",
     "portable.update": "Обновление пакетов",
     "operation.risk": "риск",

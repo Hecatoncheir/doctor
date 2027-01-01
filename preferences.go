@@ -2,7 +2,9 @@ package main
 
 import (
 	"cmp"
+	"context"
 	"fmt"
+	"github.com/Hecatoncheir/doctor/internal/background"
 	"os"
 	"path/filepath"
 	"slices"
@@ -36,7 +38,7 @@ func preferences(a *app.App) map[string]any {
 	return map[string]any{"themes": choices(a, "theme"), "languages": choices(a, "language"), "theme": a.Style.Theme.ID, "language": a.Style.Language.ID, "warnings": a.Resources.Warnings}
 }
 
-func settings(a *app.App) error {
+func settings(ctx context.Context, a *app.App) error {
 	for _, dir := range []string{"themes", "languages"} {
 		if err := os.MkdirAll(filepath.Join(filepath.Dir(a.Config), dir), 0700); err != nil {
 			return err
@@ -50,6 +52,14 @@ func settings(a *app.App) error {
 			status = t("on")
 		}
 		opts := options(t("preset"), t("theme")+" · "+a.Style.Theme.Name, t("language")+" · "+a.Style.Language.Name, t("profiles"), t("network")+" · "+status, t("startup")+" · "+t("startup."+a.Settings.StartupMode()), t("back"))
+		timer := background.New(a.Config)
+		if timer.Supported() || timer.Installed() {
+			state := "off"
+			if timer.Installed() {
+				state = "on"
+			}
+			opts = append(opts[:len(opts)-1], options(t("background")+" · "+t("background."+state), t("back"))...)
+		}
 		picked, err := ui.Choose(a.Style, t("settings"), a.Resources.Warnings, opts, false)
 		if err != nil || len(picked) == 0 || picked[0] == len(opts)-1 {
 			return err
@@ -67,6 +77,8 @@ func settings(a *app.App) error {
 			err = chooseNetwork(a)
 		case 5:
 			err = chooseStartup(a)
+		case 6:
+			err = chooseBackground(ctx, a)
 		}
 		if err != nil {
 			return err

@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/Hecatoncheir/doctor/internal/app"
+	"github.com/Hecatoncheir/doctor/internal/background"
 	"github.com/Hecatoncheir/doctor/internal/catalog"
 	"github.com/Hecatoncheir/doctor/internal/maintenance"
 	"github.com/Hecatoncheir/doctor/internal/presentation"
@@ -22,15 +23,24 @@ var version = "dev"
 type plan = maintenance.Plan
 
 type request struct {
-	Action string   `json:"action" jsonschema:"fix, optimize, snapshot, inspect, update, rollback, clean, install, track или settings"`
-	Target string   `json:"target" jsonschema:"fix: appearance. optimize: startup. rollback: settings или modules. snapshot: фильтр проверок или пустая строка. clean или settings: history. inspect: точный ID проверки SMBIOS. rollback: modules и один ID в names. update: self, modules, system, managers, flatpak, flatpak-system. clean: summary (только оценка), cache, yay, orphans, flatpak, flatpak-system. install: имя зависимости, URL Git или official с профилем в names. track: URL Git и один ID в names. settings: recommended, all, custom, theme, language, profiles, overrides, network, startup"`
-	Names  []string `json:"names,omitempty" jsonschema:"Для settings history: on/off, необязательно часы замеров, дни средних, дни отчётов и МиБ. Для clean history без ID только автоматические записи, с ID только указанные ручные. Для startup режим quick, all, manual или custom с последующими ID проверок. Для profiles список ID, для overrides +ID или -ID, для network on или off. Имена для clean orphans, ID проверок для settings custom или один ID для update modules, settings theme или settings language"`
+	Action string   `json:"action" jsonschema:"background (target run), fix, optimize, snapshot, inspect, update, rollback, clean, install, track или settings"`
+	Target string   `json:"target" jsonschema:"fix: appearance. optimize: startup. rollback: settings или modules. snapshot: фильтр проверок или пустая строка. clean или settings: history. inspect: точный ID проверки SMBIOS. rollback: modules и один ID в names. update: self, modules, system, managers, flatpak, flatpak-system. clean: summary (только оценка), cache, yay, orphans, flatpak, flatpak-system. install: имя зависимости, URL Git или official с профилем в names. track: URL Git и один ID в names. settings: recommended, all, custom, theme, language, profiles, overrides, network, startup, background"`
+	Names  []string `json:"names,omitempty" jsonschema:"Для settings history: on/off, необязательно часы замеров, дни средних, дни отчётов и МиБ. Для clean history без ID только автоматические записи, с ID только указанные ручные. Для startup режим quick, all, manual или custom с последующими ID проверок. Для profiles список ID, для overrides +ID или -ID, для network или background on или off. Имена для clean orphans, ID проверок для settings custom или один ID для update modules, settings theme или settings language"`
 }
 
 func buildPlan(ctx context.Context, a *app.App, r request) (plan, error) {
 	system := maintenance.New(a.Manager)
 	system.Style = a.Style
 	switch r.Action {
+	case "background":
+		if r.Target != "run" || len(r.Names) != 0 {
+			return plan{}, fmt.Errorf("укажите background run")
+		}
+		timer := background.New(a.Config)
+		if !timer.Status(ctx)["active"] {
+			return plan{}, fmt.Errorf("таймер выключен")
+		}
+		return plan{Title: a.Style.Text("background"), Details: []string{a.Style.Text("background.help")}, Apply: func(ctx context.Context) error { return timer.Run(ctx, "start", "doctor-monitor.service") }}, nil
 	case "fix", "optimize":
 		return configPlan(a, r)
 	case "snapshot":
@@ -82,6 +92,9 @@ func buildPlan(ctx context.Context, a *app.App, r request) (plan, error) {
 	case "track":
 		return trackPlan(ctx, a, r.Target, r.Names)
 	case "settings":
+		if r.Target == "background" {
+			return timerPlan(ctx, a, r.Names)
+		}
 		if r.Target == "history" {
 			return historySettings(a, r.Names)
 		}
@@ -191,6 +204,8 @@ func dependency(a *app.App, name string) (p.Tool, error) {
 	switch name {
 	case "sqlite3":
 		return p.Tool{Binary: name, Packages: map[string]string{"arch": "sqlite", "fedora": "sqlite"}}, nil
+	case "notify-send":
+		return p.Tool{Binary: name, Packages: map[string]string{"arch": "libnotify", "debian": "libnotify-bin", "fedora": "libnotify"}}, nil
 	case "git", "fakeroot":
 		return p.Tool{Binary: name}, nil
 	case "paccache", "checkupdates", "pacman-contrib":

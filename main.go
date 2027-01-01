@@ -19,7 +19,7 @@ import (
 
 func printHelp() {
 	t := baseApp().Style.Text
-	for _, key := range []string{"title", "", "tui", "settings", "monitor", "profiles", "list", "check", "diagnose", "explain", "history", "journal", "fix", "all", "storage", "recommendations", "install", "git", "official", "", "track", "rollback", "inspect", "version", "mcp", "updates", "update", "self", "clean", "dry", "", "directory"} {
+	for _, key := range []string{"title", "", "tui", "settings", "monitor", "profiles", "list", "check", "diagnose", "explain", "history", "journal", "fix", "background", "all", "storage", "recommendations", "install", "git", "official", "", "track", "rollback", "inspect", "version", "mcp", "service", "updates", "update", "self", "clean", "dry", "", "directory"} {
 		if key == "" {
 			fmt.Println()
 			continue
@@ -112,6 +112,8 @@ func run(ctx context.Context, args []string) (int, error) {
 		}
 	}
 	switch args[0] {
+	case "background":
+		return 0, backgroundCLI(ctx, args, asJSON)
 	case "journal":
 		if len(args) != 1 {
 			return 2, fmt.Errorf("doctor journal [--json]")
@@ -133,6 +135,11 @@ func run(ctx context.Context, args []string) (int, error) {
 			return 2, err
 		}
 		return 0, showPlan(ctx, p, asJSON, asJSON, a.Style)
+	case "service":
+		if len(args) != 1 || asJSON {
+			return 2, fmt.Errorf("doctor service")
+		}
+		return 0, serveLocal(ctx)
 	case "mcp":
 		if len(args) != 1 || asJSON {
 			return 2, fmt.Errorf("используйте doctor mcp")
@@ -178,7 +185,7 @@ func run(ctx context.Context, args []string) (int, error) {
 	case "diagnose", "explain":
 		return diagnosticsCLI(ctx, a, args, asJSON)
 	case "settings":
-		return 0, settings(a)
+		return 0, settings(ctx, a)
 	case "profiles":
 		profiles := a.Profiles()
 		if asJSON {

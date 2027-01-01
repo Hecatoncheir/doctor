@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Hecatoncheir/doctor/internal/background"
 	"github.com/Hecatoncheir/doctor/internal/maintenance"
 	protocol "github.com/Hecatoncheir/doctor/sdk/protocol"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -103,9 +104,13 @@ type codeQuery struct {
 	Code string `json:"code" jsonschema:"ID или код результата из doctor_check"`
 }
 
-func newServer() *mcp.Server {
+func newServer() *mcp.Server { return localServer(true) }
+func localServer(changes bool) *mcp.Server {
 	srv := mcp.NewServer(&mcp.Implementation{Name: "doctor", Version: version}, nil)
-	state := new(pending)
+
+	mcp.AddTool(srv, &mcp.Tool{Name: "doctor_background", Description: "Показать состояние пользовательского таймера Doctor."}, func(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, any, error) {
+		return nil, background.New(baseApp().Config).Status(ctx), nil
+	})
 	mcp.AddTool(srv, &mcp.Tool{Name: "doctor_journal", Description: "Показать последние операции обслуживания без запуска команд."}, func(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, any, error) {
 		events, err := maintenance.Journal(journalDir(baseApp()))
 		return nil, map[string]any{"events": events}, err
@@ -133,6 +138,9 @@ func newServer() *mcp.Server {
 				return nil, nil, err
 			}
 			defer a.Engine.Close(ctx)
+			if !changes {
+				a.Settings.History.Enabled = false
+			}
 			return nil, a.Run(ctx, q.Target), nil
 		})
 	mcp.AddTool(srv, &mcp.Tool{Name: "doctor_diagnose", Description: "Проверить симптом и связать гипотезы с кодами результатов из этого отчёта."}, func(ctx context.Context, _ *mcp.CallToolRequest, in symptomQuery) (*mcp.CallToolResult, any, error) {
@@ -141,6 +149,9 @@ func newServer() *mcp.Server {
 			return nil, nil, err
 		}
 		defer a.Engine.Close(ctx)
+		if !changes {
+			a.Settings.History.Enabled = false
+		}
 		d, err := a.Diagnose(ctx, in.Symptom, nil)
 		return nil, d, err
 	})
@@ -153,6 +164,10 @@ func newServer() *mcp.Server {
 		v, err := a.Explain(in.Code)
 		return nil, v, err
 	})
+	if !changes {
+		return srv
+	}
+	state := new(pending)
 	mcp.AddTool(srv, &mcp.Tool{Name: "doctor_plan", Description: "Проверить обновления или подготовить установку, настройку, обновление, откат либо очистку. Показать план перед doctor_apply. Следующий план заменяет предыдущий."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, r request) (*mcp.CallToolResult, any, error) {
 			a, err := openApp(ctx)

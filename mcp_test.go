@@ -156,3 +156,37 @@ func TestMCP(t *testing.T) {
 		}
 	}
 }
+
+func TestLocalService(t *testing.T) {
+	ctx := t.Context()
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("DOCTOR_CHECKS", t.TempDir())
+	a, b := mcp.NewInMemoryTransports()
+	srv, err := localServer(false).Connect(ctx, a, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer srv.Close()
+	client := mcp.NewClient(&mcp.Implementation{Name: "GUI", Version: "test"}, nil)
+	session, err := client.Connect(ctx, b, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer session.Close()
+	tools, err := session.ListTools(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, tool := range tools.Tools {
+		switch tool.Name {
+		case "doctor_check":
+			found = true
+		case "doctor_plan", "doctor_apply":
+			t.Fatal("изменения доступны через GUI")
+		}
+	}
+	if !found {
+		t.Fatal("диагностика недоступна")
+	}
+}

@@ -68,7 +68,9 @@ func describe(a *app.App, r request, p plan) plan {
 	case "inspect":
 		op.Rights = "sudo"
 	case maintenance.Settings, maintenance.Fix, maintenance.Optimize:
-		if !a.First {
+		if r.Target == "background" {
+			op.Risk = "medium"
+		} else if !a.First {
 			op.Rollback = "doctor rollback settings"
 		}
 	case maintenance.Rollback:
