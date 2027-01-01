@@ -38,6 +38,7 @@ const checks = [
   ["hardware.bluetooth", "Bluetooth", "Bluetooth", "hardware", "linux"],
   ["hardware.board", "Системная плата и BIOS", "Mainboard and BIOS", "hardware", "linux"],
   ["hardware.cooling", "Устройства охлаждения", "Cooling devices", "hardware", "linux"],
+  ["hardware.dualsense", "Ошибки DualSense и Bluetooth", "DualSense and Bluetooth errors", "hardware", "linux"],
   ["hardware.fans", "Обороты вентиляторов", "Fan speeds", "hardware", "linux"],
   ["hardware.firmware", "Прошивки fwupd", "Firmware versions", "hardware", "linux"],
   ["hardware.pcie", "Линии PCIe", "PCIe links", "hardware", "linux"],
