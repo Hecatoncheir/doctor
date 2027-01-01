@@ -35,12 +35,12 @@ type Option struct {
 
 // ReportLine хранит строку отчёта и подробности, если их вернул модуль.
 type ReportLine struct {
-	ID, Status, Name, Text string
-	Details                []string
-	Tools                  []p.Tool
-	UsedPercent            *float64
-	Metrics                []p.Metric
-	Interval               int
+	ID, Status, Name, Text, Group string
+	Details                       []string
+	Tools                         []p.Tool
+	UsedPercent                   *float64
+	Metrics                       []p.Metric
+	Interval                      int
 }
 
 func (r ReportLine) expandable() bool {
@@ -63,6 +63,8 @@ type menu struct {
 	pending      *installCommand
 	installNote  string
 	loading      bool
+	spinning     bool
+	step         int
 	style        presentation.Style
 	report       bool
 	previous     int
@@ -224,6 +226,11 @@ func (m *menu) layout() {
 			m.addBlock("", Clean(row.Text))
 			continue
 		}
+		if m.report && m.watch == nil {
+			if title := m.groupTitle(len(m.sections)); title != "" {
+				m.lines = append(m.lines, title)
+			}
+		}
 		if !row.expandable() {
 			start := len(m.lines)
 			m.addRow("  ", row)
@@ -314,6 +321,8 @@ func (m menu) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.applyFrame(key)
 	case cacheMsg:
 		m.cache = string(key)
+	case spinMsg:
+		return m.animate()
 	case tickMsg:
 		return m.updateMonitor(msg)
 	case tea.MouseWheelMsg:

@@ -66,6 +66,7 @@ message Reading {
   optional double used_percent = 7;
   int32 interval_seconds = 8;
   int64 unix_ms = 9;
+  string group_name = 10;
 }
 
 message Metric {

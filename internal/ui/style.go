@@ -26,30 +26,19 @@ func (m menu) highlight(text string, width int) string {
 	return m.color("selection", true) + m.color("accent", false) + pad(text, width) + reset
 }
 
-func statusText(status string) string {
-	switch status {
-	case "WAIT":
-		return "…"
-	case "MANUAL":
-		return "Enter"
-	default:
-		return status
-	}
-}
-
 func (m menu) status(status string) string {
 	role := "muted"
 	switch status {
 	case "PASS":
 		role = "success"
-	case "INFO":
+	case "INFO", "RUN":
 		role = "accent"
 	case "WARN", "UNKNOWN":
 		role = "warning"
 	case "CRITICAL", "FAIL", "ERROR":
 		role = "error"
 	}
-	return m.paint(role, statusText(status))
+	return m.paint(role, m.statusText(status))
 }
 
 func pad(s string, n int) string {
@@ -91,6 +80,7 @@ func (m menu) summary() string {
 	for _, r := range m.checks {
 		counts[r.Status]++
 	}
+	counts["WAIT"] += counts["RUN"]
 	total := len(m.checks) - counts["MANUAL"]
 	parts := []string{fmt.Sprintf("%s · %d", m.style.Text("checks"), len(m.checks))}
 	if counts["WAIT"] > 0 {

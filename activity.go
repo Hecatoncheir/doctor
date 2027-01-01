@@ -84,7 +84,7 @@ func observeCatalog(ctx context.Context, app *app.App) {
 			break
 		}
 		if app.System.Applies(entry.Manifest) {
-			a.event.Catalog = append(a.event.Catalog, &pb.Reading{Id: entry.ID, Name: app.Name(entry), Status: "MANUAL"})
+			a.event.Catalog = append(a.event.Catalog, &pb.Reading{Id: entry.ID, Name: app.Name(entry), GroupName: app.CheckGroup(entry), Status: "MANUAL"})
 		}
 	}
 }
@@ -144,11 +144,13 @@ func progress(ctx context.Context, target, checkError string) func(app.Report) {
 		if a.event.Count == 0 {
 			observeTarget(ctx, target)
 		}
-		a.event.Count++
+		if row.Status != app.Waiting {
+			a.event.Count++
+		}
 		e := proto.Clone(a.event).(*pb.Event)
 		e.Phase = pb.Event_PROGRESS
 		e.Target = label(row.ID)
-		e.Status = labelStatus(row.Status)
+		e.Status = labelStatus(row.DisplayStatus())
 		e.Reading = reading(row)
 		if row.Status == "ERROR" {
 			e.Reading.Message = checkError
@@ -163,7 +165,7 @@ func progress(ctx context.Context, target, checkError string) func(app.Report) {
 }
 func labelStatus(s string) string {
 	switch s {
-	case "WARN", "CRITICAL", "FAIL", "ERROR", "PASS", "INFO", "SKIP", "UNKNOWN":
+	case "WAIT", "RUN", "WARN", "CRITICAL", "FAIL", "ERROR", "PASS", "INFO", "SKIP", "UNKNOWN":
 		return s
 	}
 	return ""

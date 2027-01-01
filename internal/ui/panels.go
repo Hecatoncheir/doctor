@@ -160,29 +160,33 @@ func beside(left, right []string) []string {
 func (m menu) split(body []string) []string {
 	w, h := m.contentWidth(), m.page()
 	r := m.checks[m.cursor]
-	label := m.style.Text("details") + " · " + statusText(r.Status)
+	label := m.style.Text("details") + " · " + m.statusText(r.Status)
 	active := m.inDetails()
 	if m.full() {
 		return m.frame(label, body, w, h, true)
 	}
 	left := m.leftWidth()
-	first := max(0, m.cursor-h+1)
+	selected := 0
 	var rows []string
-	for i := first; i < min(len(m.checks), first+h); i++ {
-		if i > first && h >= 2*len(m.checks)+3 {
-			rows = append(rows, "")
+	for i := range m.checks {
+		if title := m.groupTitle(i); title != "" {
+			rows = append(rows, title)
+		}
+		if i == m.cursor {
+			selected = len(rows)
 		}
 		row := m.checks[i]
-		n := left - 6 - ansi.StringWidth(statusText(row.Status))
+		n := left - 6 - ansi.StringWidth(m.statusText(row.Status))
 		name := pad(row.Name, n-1) + " "
 		if i == m.cursor && !active {
-			rows = append(rows, m.highlight("› "+name+statusText(row.Status), left-4))
+			rows = append(rows, m.highlight("› "+name+m.statusText(row.Status), left-4))
 		} else if i == m.cursor {
-			rows = append(rows, m.paint("muted", "› "+name+statusText(row.Status)))
+			rows = append(rows, m.paint("muted", "› "+name+m.statusText(row.Status)))
 		} else {
 			rows = append(rows, "  "+name+m.status(row.Status))
 		}
 	}
+	rows = rows[max(0, selected-h+1):]
 	if m.cache != "" && len(rows)+3 <= h {
 		for len(rows) < h-3 {
 			rows = append(rows, "")

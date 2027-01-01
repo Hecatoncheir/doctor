@@ -93,7 +93,7 @@ func (a *App) run(ctx context.Context, filter string, opt runOptions) Report {
 			continue
 		}
 		if a.System.Applies(e.Manifest) && a.Settings.matches(e, filter) {
-			item := Item{ID: e.ID, Name: a.Name(e)}
+			item := Item{ID: e.ID, Name: a.Name(e), Group: a.CheckGroup(e)}
 			item.Result, item.Recommendations = b.plan(ctx, a, e, filter, opt)
 			b.report.Results = append(b.report.Results, item)
 		}
@@ -211,17 +211,27 @@ func (b *batch) execute(ctx context.Context, system host.System, opt runOptions)
 	active := 0
 	requests := opt.requests
 	var completed []Item
-	b.publish(opt.notify)
-	for ctx.Err() == nil && (active > 0 || len(b.tasks) > 0 || requests != nil) {
+	changed := true
+	for ctx.Err() == nil {
 		for active < parallelism && len(b.tasks) > 0 && ctx.Err() == nil {
 			job := b.tasks[0]
 			b.tasks = b.tasks[1:]
 			active++
+			b.report.Results[job.index].Running = true
+			if b.app != nil {
+				b.report.Results[job.index].Message = b.app.Style.Text("run.active")
+			}
 			input := sample
 			if job.fresh {
 				input = &host.Sample{System: system}
 			}
 			wg.Go(func() { finished <- completion{job.index, job.run(input)} })
+		}
+		if changed {
+			b.publish(opt.notify)
+		}
+		if active == 0 && requests == nil {
+			return
 		}
 		select {
 		case <-ctx.Done():
@@ -229,13 +239,14 @@ func (b *batch) execute(ctx context.Context, system host.System, opt runOptions)
 		case id, ok := <-requests:
 			if !ok {
 				requests = nil
+				changed = false
 				continue
 			}
-			if !b.request(id) {
-				continue
-			}
+			changed = b.request(id)
 		case done := <-finished:
+			changed = true
 			active--
+			b.report.Results[done.index].Running = false
 			b.report.Results[done.index].Result = done.result
 			if opt.requests != nil && b.app != nil && b.app.Settings.History.Enabled {
 				completed = append(completed, b.report.Results[done.index])
@@ -245,7 +256,6 @@ func (b *batch) execute(ctx context.Context, system host.System, opt runOptions)
 				}
 			}
 		}
-		b.publish(opt.notify)
 	}
 }
 

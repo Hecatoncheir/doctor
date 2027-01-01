@@ -70,9 +70,12 @@ func reportLines(r app.Report, note string, style presentation.Style) []ui.Repor
 	for _, it := range r.Results {
 		if it.Status == app.Waiting {
 			it.Message = style.Text("run.wait")
+			if it.Running {
+				it.Message = style.Text("run.active")
+			}
 		}
 		lines = append(lines, ui.ReportLine{
-			ID: it.ID, Status: it.Status, Name: it.Name, Tools: it.Recommendations,
+			ID: it.ID, Group: ui.Clean(it.Group), Status: it.DisplayStatus(), Name: it.Name, Tools: it.Recommendations,
 			Text: ui.Clean(it.Message), Details: it.Details, UsedPercent: it.UsedPercent, Metrics: it.Metrics,
 		})
 	}
@@ -83,7 +86,9 @@ func reportLines(r app.Report, note string, style presentation.Style) []ui.Repor
 }
 
 func reportFrame(a *app.App, r app.Report, note string) ui.Frame {
-	rows := reportLines(r, note, a.Style)
+	items := slices.Clone(r.Results)
+	slices.SortStableFunc(items, func(a, b app.Item) int { return strings.Compare(a.Group, b.Group) })
+	rows := reportLines(app.Report{Results: items, Errors: r.Errors}, note, a.Style)
 	for i, row := range rows {
 		switch row.Status {
 		case "WARN", "CRITICAL", "FAIL", "ERROR", "UNKNOWN":

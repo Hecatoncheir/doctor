@@ -12,6 +12,7 @@ part 'settings.dart';
 part 'overview.dart';
 part 'activity.dart';
 part 'checks.dart';
+part 'check_status.dart';
 part 'monitor.dart';
 part 'plots.dart';
 

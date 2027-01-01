@@ -54,20 +54,20 @@ func desktopCheck(ctx context.Context, q *pb.CheckRequest, send func(*pb.Reading
 }
 
 func newResults(emit func(app.Item)) func(app.Report) {
-	seen := map[string]bool{}
+	seen := map[string]string{}
 	return func(report app.Report) {
 		for _, row := range report.Results {
-			if row.Status == app.Waiting || seen[row.ID] {
+			if seen[row.ID] == row.DisplayStatus() {
 				continue
 			}
-			seen[row.ID] = true
+			seen[row.ID] = row.DisplayStatus()
 			emit(row)
 		}
 	}
 }
 
 func reading(row app.Item) *pb.Reading {
-	r := &pb.Reading{Id: row.ID, Name: row.Name, Status: row.Status, Message: row.Message, Details: row.Details, UsedPercent: row.UsedPercent}
+	r := &pb.Reading{Id: row.ID, Name: row.Name, GroupName: row.Group, Status: row.DisplayStatus(), Message: row.Message, Details: row.Details, UsedPercent: row.UsedPercent}
 	for _, m := range row.Metrics {
 		r.Metrics = append(r.Metrics, &pb.Metric{Key: m.Key, Label: m.Label, Value: m.Value, Unit: m.Unit})
 	}

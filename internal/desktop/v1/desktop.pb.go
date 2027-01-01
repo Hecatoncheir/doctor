@@ -417,6 +417,7 @@ type Reading struct {
 	UsedPercent     *float64               `protobuf:"fixed64,7,opt,name=used_percent,json=usedPercent,proto3,oneof" json:"used_percent,omitempty"`
 	IntervalSeconds int32                  `protobuf:"varint,8,opt,name=interval_seconds,json=intervalSeconds,proto3" json:"interval_seconds,omitempty"`
 	UnixMs          int64                  `protobuf:"varint,9,opt,name=unix_ms,json=unixMs,proto3" json:"unix_ms,omitempty"`
+	GroupName       string                 `protobuf:"bytes,10,opt,name=group_name,json=groupName,proto3" json:"group_name,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -512,6 +513,13 @@ func (x *Reading) GetUnixMs() int64 {
 		return x.UnixMs
 	}
 	return 0
+}
+
+func (x *Reading) GetGroupName() string {
+	if x != nil {
+		return x.GroupName
+	}
+	return ""
 }
 
 type Metric struct {
@@ -795,7 +803,7 @@ const file_desktop_proto_rawDesc = "" +
 	"\":\n" +
 	"\fCheckRequest\x12\x16\n" +
 	"\x06target\x18\x01 \x01(\tR\x06target\x12\x12\n" +
-	"\x04live\x18\x02 \x01(\bR\x04live\"\xab\x02\n" +
+	"\x04live\x18\x02 \x01(\bR\x04live\"\xca\x02\n" +
 	"\aReading\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +
@@ -805,7 +813,10 @@ const file_desktop_proto_rawDesc = "" +
 	"\ametrics\x18\x06 \x03(\v2\x19.doctor.desktop.v1.MetricR\ametrics\x12&\n" +
 	"\fused_percent\x18\a \x01(\x01H\x00R\vusedPercent\x88\x01\x01\x12)\n" +
 	"\x10interval_seconds\x18\b \x01(\x05R\x0fintervalSeconds\x12\x17\n" +
-	"\aunix_ms\x18\t \x01(\x03R\x06unixMsB\x0f\n" +
+	"\aunix_ms\x18\t \x01(\x03R\x06unixMs\x12\x1d\n" +
+	"\n" +
+	"group_name\x18\n" +
+	" \x01(\tR\tgroupNameB\x0f\n" +
 	"\r_used_percent\"Z\n" +
 	"\x06Metric\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +

@@ -81,3 +81,46 @@ func TestMonitorKeys(t *testing.T) {
 		t.Fatal("потеряно состояние мониторинга")
 	}
 }
+
+func TestGroupedProgress(t *testing.T) {
+	for _, width := range []int{76, 120} {
+		m := resize(adaptive(), width, 24)
+		m.feed = &feed{ctx: t.Context()}
+		rows := []ReportLine{
+			{ID: "cpu.load", Group: "CPU", Name: "Load", Status: "RUN"},
+			{ID: "cpu.temp", Group: "CPU", Name: "Temperature", Status: "WAIT"},
+			{ID: "cpu.extra", Group: "CPU", Name: "Extra", Status: "MANUAL"},
+			{ID: "storage.space", Group: "Storage", Name: "Disk", Status: "SKIP"},
+		}
+		frame := func() {
+			next, _ := m.Update(Frame{Rows: rows})
+			m = next.(menu)
+		}
+		frame()
+		before := m.View().Content
+		if !strings.Contains(before, "CPU  0/2") || !strings.Contains(before, "Storage  1/1") || !strings.Contains(before, "⊘ SKIP") || !m.spinning {
+			t.Fatal(before)
+		}
+		if _, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter}); cmd != nil {
+			t.Fatal("повтор занятой проверки")
+		}
+		next, cmd := m.Update(spinMsg{})
+		m = next.(menu)
+		if m.View().Content == before || cmd == nil {
+			t.Fatal("индикатор остановился")
+		}
+		m = press(m, tea.KeyDown)
+		rows[0].Status = "PASS"
+		rows[1].Status = "RUN"
+		frame()
+		if m.checks[m.cursor].ID != "cpu.temp" || !strings.Contains(m.View().Content, "CPU  1/2") {
+			t.Fatal(m.View().Content)
+		}
+		rows[1].Status = "WARN"
+		frame()
+		next, cmd = m.Update(spinMsg{})
+		if next.(menu).spinning || cmd != nil || !strings.Contains(next.(menu).View().Content, "CPU  2/2") {
+			t.Fatal("индикатор не остановлен")
+		}
+	}
+}

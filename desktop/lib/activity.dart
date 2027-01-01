@@ -3,7 +3,7 @@ part of 'main.dart';
 String phase(BuildContext context, pb.Event e) => switch (e.phase) {
   pb.Event_Phase.STARTED => context.t('started'),
   pb.Event_Phase.PROGRESS =>
-    e.status.isEmpty ? context.t('progress') : e.status,
+    e.status.isEmpty ? context.t('progress') : statusLabel(context, e.status),
   pb.Event_Phase.AWAITING => context.t('awaiting'),
   pb.Event_Phase.COMPLETED => context.t('completed'),
   pb.Event_Phase.FAILED => context.t('failed'),
@@ -187,7 +187,7 @@ class OperationTile extends StatelessWidget {
           for (final step in events.reversed)
             if (step.hasReading())
               ListTile(
-                leading: const Icon(Icons.fact_check_outlined),
+                leading: CheckStatus(step.reading.status),
                 title: Text(step.reading.name),
                 subtitle: Text(eventText(context, step), style: mono),
                 trailing: const Icon(Icons.chevron_right),

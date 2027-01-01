@@ -80,7 +80,7 @@ func TestAgentActivity(t *testing.T) {
 		if e.Phase == pb.Event_CANCELLED && (e.PlanId != planID || planID == "") {
 			t.Fatal(e)
 		}
-		if e.Tool == "doctor_check" && e.Phase == pb.Event_PROGRESS && (e.GetReading().GetId() != "system.memory" || e.Reading.Name == "" || len(e.Reading.Metrics) == 0) {
+		if e.Tool == "doctor_check" && e.Phase == pb.Event_PROGRESS && (e.GetReading().GetId() != "system.memory" || e.Reading.Name == "" || e.Reading.GroupName == "" || (e.Status != "RUN" && e.Status != "WAIT" && len(e.Reading.Metrics) == 0)) {
 			t.Fatal("нет результата диагностики", e)
 		}
 		phases[e.Phase] = true

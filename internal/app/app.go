@@ -90,11 +90,36 @@ func (a *App) Name(e catalog.Entry) string {
 	return e.Name
 }
 
+func (a *App) CheckGroup(e catalog.Entry) string {
+	category := e.Category
+	if e.ID == "system.memory" {
+		category = "memory"
+	}
+	key := "group." + category
+	if name := a.Style.Text(key); name != key {
+		return name
+	}
+	if category != "" {
+		return category
+	}
+	return a.Style.Text("group.other")
+}
+
 type Item struct {
+	Group           string   `json:"-"`
+	Running         bool     `json:"-"`
 	Recommendations []p.Tool `json:"-"`
 	ID              string   `json:"id"`
 	Name            string   `json:"name"`
 	p.Result
+}
+
+// DisplayStatus разделяет очередь и работу без изменения формата отчётов.
+func (it Item) DisplayStatus() string {
+	if it.Running {
+		return "RUN"
+	}
+	return it.Status
 }
 
 type Report struct {

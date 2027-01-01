@@ -82,6 +82,11 @@ func TestParallelProgress(t *testing.T) {
 		done <- true
 	}()
 	first := receive(t, reports)
+	for i, row := range first.Results {
+		if row.Running != (i < parallelism) {
+			t.Fatalf("задача %d, состояние %s", i, row.DisplayStatus())
+		}
+	}
 	for range parallelism {
 		if receive(t, started) >= parallelism {
 			t.Fatal("лишняя задача")
@@ -89,6 +94,9 @@ func TestParallelProgress(t *testing.T) {
 	}
 	release <- struct{}{}
 	progress := receive(t, reports)
+	if progress.Results[parallelism].DisplayStatus() != "RUN" {
+		t.Fatal("очередь не продвинулась")
+	}
 	if receive(t, started) != parallelism {
 		t.Fatal("очередь")
 	}

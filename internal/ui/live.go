@@ -114,6 +114,10 @@ func (m menu) applyFrame(frame Frame) (tea.Model, tea.Cmd) {
 			m.offset = max(0, min(m.sections[m.cursor].start+delta, len(m.lines)-m.page()))
 		}
 	}
+	if !m.spinning && m.hasRunning() {
+		m.spinning = true
+		return m, tea.Batch(m.feed.next, spin())
+	}
 	return m, m.feed.next
 }
 
@@ -122,7 +126,7 @@ func (m menu) runSelected() (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	row := m.checks[m.cursor]
-	if row.Status == "WAIT" {
+	if busy(row.Status) {
 		return m, nil
 	}
 	if m.watch == nil {

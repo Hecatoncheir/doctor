@@ -451,6 +451,7 @@ class Reading extends $pb.GeneratedMessage {
     $core.double? usedPercent,
     $core.int? intervalSeconds,
     $fixnum.Int64? unixMs,
+    $core.String? groupName,
   }) {
     final result = Reading._();
     if (id != null) result.id = id;
@@ -462,6 +463,7 @@ class Reading extends $pb.GeneratedMessage {
     if (usedPercent != null) result.usedPercent = usedPercent;
     if (intervalSeconds != null) result.intervalSeconds = intervalSeconds;
     if (unixMs != null) result.unixMs = unixMs;
+    if (groupName != null) result.groupName = groupName;
     return result;
   }
 
@@ -489,6 +491,7 @@ class Reading extends $pb.GeneratedMessage {
     ..aD(7, _omitFieldNames ? '' : 'usedPercent')
     ..aI(8, _omitFieldNames ? '' : 'intervalSeconds')
     ..aInt64(9, _omitFieldNames ? '' : 'unixMs')
+    ..aOS(10, _omitFieldNames ? '' : 'groupName')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -579,6 +582,15 @@ class Reading extends $pb.GeneratedMessage {
   $core.bool hasUnixMs() => $_has(8);
   @$pb.TagNumber(9)
   void clearUnixMs() => $_clearField(9);
+
+  @$pb.TagNumber(10)
+  $core.String get groupName => $_getSZ(9);
+  @$pb.TagNumber(10)
+  set groupName($core.String value) => $_setString(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasGroupName() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearGroupName() => $_clearField(10);
 }
 
 class Metric extends $pb.GeneratedMessage {

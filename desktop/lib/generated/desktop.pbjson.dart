@@ -159,6 +159,7 @@ const Reading$json = {
     },
     {'1': 'interval_seconds', '3': 8, '4': 1, '5': 5, '10': 'intervalSeconds'},
     {'1': 'unix_ms', '3': 9, '4': 1, '5': 3, '10': 'unixMs'},
+    {'1': 'group_name', '3': 10, '4': 1, '5': 9, '10': 'groupName'},
   ],
   '8': [
     {'1': '_used_percent'},
@@ -172,7 +173,7 @@ final $typed_data.Uint8List readingDescriptor = $convert.base64Decode(
     'CVIHZGV0YWlscxIzCgdtZXRyaWNzGAYgAygLMhkuZG9jdG9yLmRlc2t0b3AudjEuTWV0cmljUg'
     'dtZXRyaWNzEiYKDHVzZWRfcGVyY2VudBgHIAEoAUgAUgt1c2VkUGVyY2VudIgBARIpChBpbnRl'
     'cnZhbF9zZWNvbmRzGAggASgFUg9pbnRlcnZhbFNlY29uZHMSFwoHdW5peF9tcxgJIAEoA1IGdW'
-    '5peE1zQg8KDV91c2VkX3BlcmNlbnQ=');
+    '5peE1zEh0KCmdyb3VwX25hbWUYCiABKAlSCWdyb3VwTmFtZUIPCg1fdXNlZF9wZXJjZW50');
 
 @$core.Deprecated('Use metricDescriptor instead')
 const Metric$json = {

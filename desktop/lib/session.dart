@@ -13,6 +13,8 @@ import 'generated/fallback.dart';
 
 typedef Sample = ({int time, double? value});
 
+bool isPending(Reading row) => row.status == 'RUN' || row.status == 'WAIT';
+
 double? metric(Reading? row, String key) =>
     row?.metrics.where((m) => m.key == key).firstOrNull?.value;
 
@@ -206,6 +208,7 @@ class DoctorSession extends ChangeNotifier {
         connectionError = 'connectionError';
       }
       online = false;
+      _interruptPending();
       _stopLive();
       if (_closed) return;
       notifyListeners();
@@ -297,14 +300,55 @@ class DoctorSession extends ChangeNotifier {
     }
   }
 
+  Reading _interrupted(Reading row) => Reading(
+    id: row.id,
+    name: row.name,
+    groupName: row.groupName,
+    status: 'ERROR',
+    message: text('interrupted'),
+  );
+
+  void _interruptPending([Event? end]) {
+    for (final step in events) {
+      if (!step.hasReading() || !isPending(step.reading)) continue;
+      if (end != null && !_sameOperation(step, end)) continue;
+      final row = step.reading;
+      final stopped = _interrupted(row);
+      if (identical(rows[row.id], row)) rows[row.id] = stopped;
+      step.reading = stopped;
+      step.status = stopped.status;
+    }
+  }
+
+  bool _sameOperation(Event a, Event b) =>
+      a.operation == b.operation &&
+      a.session == b.session &&
+      a.instance == b.instance;
+
   void accept(Event event) {
     cursor.instance = event.instance;
     cursor.after = event.sequence;
     if (event.phase != Event_Phase.READY) {
+      if (event.phase == Event_Phase.GAP) {
+        _interruptPending();
+      } else if (event.phase == Event_Phase.CANCELLED ||
+          event.phase == Event_Phase.FAILED ||
+          event.phase == Event_Phase.COMPLETED) {
+        _interruptPending(event);
+      }
       if (event.hasReading() &&
           event.reading.id == event.target &&
           !event.replayed) {
         rows[event.reading.id] = event.reading;
+      }
+      if (event.hasReading()) {
+        events.removeWhere(
+          (old) =>
+              _sameOperation(old, event) &&
+              old.target == event.target &&
+              old.hasReading() &&
+              isPending(old.reading),
+        );
       }
       events.insert(0, event);
       if (events.length > 256) events.removeLast();
@@ -323,17 +367,26 @@ class DoctorSession extends ChangeNotifier {
     if (!online || checking || _closed) return;
     checking = true;
     problem = null;
-    if (target.isEmpty) rows.clear();
+    final received = <String, Reading>{};
     notifyListeners();
     try {
       await for (final row in _client!.check(CheckRequest(target: target))) {
         if (_closed) return;
+        received[row.id] = row;
         rows[row.id] = row;
         notifyListeners();
+      }
+      if (target.isEmpty) {
+        rows.removeWhere((id, _) => !received.containsKey(id));
       }
       last = DateTime.now();
     } catch (_) {
       problem = 'problem';
+      for (final row in received.values.where(isPending)) {
+        if (identical(rows[row.id], row)) {
+          rows[row.id] = _interrupted(row);
+        }
+      }
     } finally {
       checking = false;
       if (_refreshAfterRun) {

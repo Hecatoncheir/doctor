@@ -15,15 +15,16 @@ class _ChecksState extends State<Checks> {
   bool onlyWarnings = false;
   final scroll = ScrollController();
   final search = TextEditingController();
-  @override
-  void initState() {
-    super.initState();
+  final closed = <String>{};
+  bool positioned = false;
+
+  void position(double offset) {
+    if (positioned) return;
+    positioned = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !scroll.hasClients || selected == null) return;
-      final index = filtered().indexWhere((r) => r.id == selected);
-      if (index < 0) return;
-      final offset = index * 68.0 - scroll.position.viewportDimension / 2 + 34;
-      scroll.jumpTo(offset.clamp(0, scroll.position.maxScrollExtent));
+      if (!mounted || !scroll.hasClients) return;
+      final center = offset - scroll.position.viewportDimension / 2 + 34;
+      scroll.jumpTo(center.clamp(0, scroll.position.maxScrollExtent));
     });
   }
 
@@ -53,7 +54,7 @@ class _ChecksState extends State<Checks> {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(
-                row.status,
+                statusLabel(context, row.status),
                 style: mono.copyWith(
                   color: warning(row)
                       ? Theme.of(context).colorScheme.tertiary
@@ -133,10 +134,15 @@ class _ChecksState extends State<Checks> {
         .where(
           (r) =>
               (!onlyWarnings || warning(r)) &&
-              '${r.name} ${r.id} ${r.status}'.toLowerCase().contains(query),
+              '${r.name} ${r.id} ${r.status} ${r.groupName} ${statusLabel(context, r.status)}'
+                  .toLowerCase()
+                  .contains(query),
         )
         .toList()
-      ..sort((a, b) => a.id.compareTo(b.id));
+      ..sort((a, b) {
+        final group = a.groupName.compareTo(b.groupName);
+        return group == 0 ? a.id.compareTo(b.id) : group;
+      });
   }
 
   @override
@@ -187,44 +193,80 @@ class _ChecksState extends State<Checks> {
     );
   }
 
+  Widget checkList(List<pb.Reading> rows, pb.Reading? current) {
+    final groups = <String, List<pb.Reading>>{};
+    for (final item in rows) {
+      groups.putIfAbsent(item.groupName, () => []).add(item);
+    }
+    final tiles = <Widget>[];
+    double offset = 0;
+    for (final entry in groups.entries) {
+      final name = entry.key;
+      if (name.isNotEmpty) {
+        if (tiles.isNotEmpty) {
+          const gap = 8.0;
+          tiles.add(const SizedBox(height: gap));
+          offset += gap;
+        }
+        final folded = closed.contains(name);
+        tiles.add(
+          SizedBox(
+            height: 44,
+            child: CheckGroup(
+              entry.value,
+              closed: folded,
+              toggle: () => setState(() {
+                if (!closed.remove(name)) closed.add(name);
+              }),
+            ),
+          ),
+        );
+        offset += 44;
+        if (folded) continue;
+      }
+      for (final item in entry.value) {
+        if (item.id == selected) position(offset);
+        tiles.add(
+          SizedBox(
+            height: 68,
+            key: ValueKey('check/${item.id}'),
+            child: ListTile(
+              selected: item == current,
+              selectedTileColor: Theme.of(context).colorScheme.primary
+                  .withValues(alpha: .1),
+              contentPadding: EdgeInsets.only(
+                left: name.isEmpty ? 14 : 35,
+                right: 10,
+              ),
+              title: Text(
+                item.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              subtitle: Text(
+                statusLabel(context, item.status),
+                style: mono,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              leading: CheckStatus(item.status),
+              onTap: () => setState(() => selected = item.id),
+            ),
+          ),
+        );
+        offset += 68;
+      }
+    }
+    return Panel(ListView(controller: scroll, children: tiles), padding: 5);
+  }
+
   Widget body(List<pb.Reading> rows) {
     final row =
         rows.where((r) => r.id == selected).firstOrNull ?? rows.firstOrNull;
     return LayoutBuilder(
       builder: (context, box) {
         final narrow = box.maxWidth < 820;
-        final list = Panel(
-          ListView.builder(
-            controller: scroll,
-            itemExtent: 68,
-            itemCount: rows.length,
-            itemBuilder: (_, i) {
-              final item = rows[i];
-              return ListTile(
-                selected: item == row,
-                selectedTileColor: Theme.of(context).colorScheme.primary
-                    .withValues(alpha: .1),
-                title: Text(
-                  item.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                subtitle: Text(item.status, style: mono),
-                leading: Icon(
-                  warning(item)
-                      ? Icons.warning_amber_rounded
-                      : Icons.circle_outlined,
-                  color: warning(item)
-                      ? Theme.of(context).colorScheme.tertiary
-                      : null,
-                  size: 20,
-                ),
-                onTap: () => setState(() => selected = item.id),
-              );
-            },
-          ),
-          padding: 5,
-        );
+        Widget list() => checkList(rows, row);
         if (narrow && row != null && selected == row.id) {
           return detail(row, true);
         }
@@ -238,7 +280,9 @@ class _ChecksState extends State<Checks> {
                     decoration: InputDecoration(
                       prefixIcon: Icon(Icons.search),
                       hintText: context.t('search'),
-                      border: OutlineInputBorder(),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
                     onChanged: (v) => setState(() {
                       query = v.toLowerCase();
@@ -262,10 +306,10 @@ class _ChecksState extends State<Checks> {
               child: row == null
                   ? Center(child: Text(context.t('empty')))
                   : narrow
-                  ? list
+                  ? list()
                   : Row(
                       children: [
-                        SizedBox(width: box.maxWidth * .38, child: list),
+                        SizedBox(width: box.maxWidth * .38, child: list()),
                         const SizedBox(width: 16),
                         Expanded(child: detail(row, false)),
                       ],

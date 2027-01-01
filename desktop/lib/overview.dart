@@ -19,7 +19,9 @@ class Overview extends StatelessWidget {
     final bg = dark ? const Color(0xff050e20) : const Color(0xffdef4ff);
     final results = session.rows.values;
     final pending = results.where((r) => r.status == 'MANUAL').length;
-    final n = results.length - pending;
+    final total = results.length - pending;
+    final n = total - results.where(isPending).length;
+    final progress = session.checking ? '$n/$total' : '$n';
     final title = session.checking
         ? context.t('checking')
         : n == 0
@@ -76,7 +78,7 @@ class Overview extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  '${context.t("results")} · $n      ${context.t("manual")} · $pending',
+                  '${context.t("results")} · $progress      ${context.t("manual")} · $pending',
                 ),
                 const SizedBox(height: 17),
                 OutlinedButton.icon(
@@ -121,7 +123,7 @@ class Overview extends StatelessWidget {
           Column(
             children: [
               ListTile(
-                contentPadding: EdgeInsets.zero,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 12),
                 onTap: agent,
                 leading: Icon(Icons.terminal, color: c.primary),
                 title: Text(context.t('agent')),
