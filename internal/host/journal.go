@@ -4,18 +4,22 @@ import (
 	"context"
 	"regexp"
 	"strings"
+	"sync"
 
+	"github.com/Hecatoncheir/doctor/internal/facts"
 	p "github.com/Hecatoncheir/doctor/sdk/protocol"
 )
 
 // Модули получают только сводные счётчики из одной выборки, без строк журнала.
 type kernelEvents struct {
-	groups   eventGroups
-	pci      map[string]pciFailure
-	err      error
-	oom      *int
-	graphics *p.GraphicsEvents
-	storage  map[string]int
+	comparison sync.Once
+	compared   []facts.EventGroup
+	groups     eventGroups
+	pci        map[string]pciFailure
+	err        error
+	oom        *int
+	graphics   *p.GraphicsEvents
+	storage    map[string]int
 }
 
 func readEvents(ctx context.Context) *kernelEvents {

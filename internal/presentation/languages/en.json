@@ -252,6 +252,8 @@
     "group.power": "Power",
     "group.audio": "Audio",
     "group.other": "Other",
+    "journal.grouped": "All warnings are covered by",
+    "journal.related": "Some events are also covered by",
     "run.active": "Running…",
     "desktop.runGroup": "Run category",
     "desktop.runOne": "Run check",

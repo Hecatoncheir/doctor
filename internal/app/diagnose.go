@@ -74,7 +74,10 @@ func (a *App) Summarize(s Scenario, r Report) Diagnosis {
 		case "SKIP", "UNKNOWN", "ERROR":
 			d.Unavailable = append(d.Unavailable, item.Code())
 		case "WARN", "FAIL", "CRITICAL":
-			topic := adviceTopic(item.ID)
+			topic := hypothesisTopic(s.ID, item)
+			if topic == "" {
+				continue
+			}
 			idx := slices.IndexFunc(d.Hypotheses, func(h Hypothesis) bool { return h.Topic == topic })
 			if idx < 0 {
 				idx = len(d.Hypotheses)
@@ -85,6 +88,24 @@ func (a *App) Summarize(s Scenario, r Report) Diagnosis {
 		}
 	}
 	return d
+}
+
+// Ошибки ввода геймпада не объясняют чёрный экран. Если остались
+// только тайм-ауты DRM, добавляем их к графической гипотезе.
+func hypothesisTopic(scenario string, item Item) string {
+	if scenario != "black-screen" || item.ID != "system.kernel" || item.Status != "WARN" {
+		return adviceTopic(item.ID)
+	}
+	alerts := journalCount(item.Result, "kernel.alerts")
+	flips := journalCount(item.Result, "kernel.flip")
+	crc := journalCount(item.Result, "kernel.dualsense")
+	if alerts <= 0 || alerts != flips+crc {
+		return "events"
+	}
+	if flips > 0 {
+		return "graphics"
+	}
+	return ""
 }
 
 func (it Item) Code() string {

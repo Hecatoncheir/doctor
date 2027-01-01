@@ -141,7 +141,17 @@ func kernelKind(msg string) string {
 		return "virt/tdx: unsupported"
 	}
 	if strings.Contains(msg, "dualsense input crc") {
-		return "DualSense CRC"
+		switch {
+		case strings.HasPrefix(msg, "playstation 0005:"):
+			return "DualSense CRC (Bluetooth)"
+		case strings.HasPrefix(msg, "playstation 0003:"):
+			return "DualSense CRC (USB)"
+		default:
+			return "DualSense CRC"
+		}
+	}
+	if strings.Contains(msg, "nvidia") && strings.Contains(msg, "drm") && strings.Contains(msg, "flip event timeout") && !strings.Contains(msg, "xid") {
+		return "NVIDIA DRM Flip timeout"
 	}
 	for _, kind := range []string{"out of memory", "i/o error", "acpi", "firmware", "usb", "nvme", "pcie", "rtw89", "iwlwifi", "ath11k", "ath12k", "virt/tdx", "gpu", "watchdog", "thermal", "segfault", "bluetooth", "drm"} {
 		if strings.Contains(msg, kind) {

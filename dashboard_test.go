@@ -26,3 +26,29 @@ func TestReportDetails(t *testing.T) {
 		}
 	}
 }
+
+func TestRelatedEventsInViews(t *testing.T) {
+	report := app.Report{Results: []app.Item{
+		{ID: "graphics.drm", Result: p.Result{Status: "WARN", Message: "DRM × 2"}},
+		{ID: "system.kernel", Result: p.Result{Status: "INFO", Message: "graphics.drm", Details: []string{"WARN · 2", "NVIDIA DRM Flip timeout × 2"}}},
+	}}
+	rows := reportLines(report, "", presentation.Style{})
+	if len(rows) != 2 || rows[0].Status != "WARN" || rows[1].Status != "INFO" || len(rows[1].Details) != 2 {
+		t.Fatal(rows)
+	}
+	count := 0
+	send := newResults(func(item app.Item) {
+		row := reading(item)
+		if row.Id == "system.kernel" {
+			count++
+			if row.Status != "INFO" || row.Message != rows[1].Text || len(row.Details) != 2 {
+				t.Fatal(row)
+			}
+		}
+	})
+	send(report)
+	send(report)
+	if count != 1 {
+		t.Fatal(count)
+	}
+}

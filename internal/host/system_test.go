@@ -136,3 +136,19 @@ func TestRestartMappings(t *testing.T) {
 		t.Fatal(m)
 	}
 }
+
+func TestGamepadAndFlipClassification(t *testing.T) {
+	for msg, want := range map[string]string{
+		"playstation 0005:054c:0ce6.0008: dualsense input crc's check failed":                          "DualSense CRC (Bluetooth)",
+		"playstation 0003:054c:0ce6.0008: dualsense input crc's check failed":                          "DualSense CRC (USB)",
+		"dualsense input crc's check failed":                                                           "DualSense CRC",
+		"bluetooth: hci0: timeout":                                                                     "bluetooth",
+		"usb 1-3: usb disconnect":                                                                      "usb",
+		"[drm:nv_drm_atomic_commit [nvidia_drm]] *error* [gpu id 0x0000] flip event timeout on head 1": "NVIDIA DRM Flip timeout",
+		"nvrm: xid (pci:01:00): 42, gpu":                                                               "gpu",
+	} {
+		if got := kernelKind(msg); got != want {
+			t.Errorf("%s → %s", msg, got)
+		}
+	}
+}

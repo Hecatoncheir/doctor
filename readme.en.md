@@ -36,6 +36,10 @@ Use <kbd>↑</kbd> and <kbd>↓</kbd> to select a check. Press <kbd>→</kbd> to
 
 [Doctor v1.2.0](https://github.com/Hecatoncheir/doctor/releases/tag/v1.2.0) includes [104 built-in checks](#built-in-checks). Arch Linux has the broadest coverage. On Windows and macOS, Doctor can check the system volume, memory, services, and logs. [Platform support](#other-operating-systems) depends on the data sources available on your system.
 
+**On `main` after v1.2.0** run `doctor check hardware.dualsense` to see CRC errors by connection type (USB, Bluetooth or unknown), time range and recurrence across previous boots. Other Bluetooth errors appear separately because they may involve a different device.
+
+In a combined report, `system.kernel` shows INFO when all actionable events are already covered by `graphics.drm` or `hardware.dualsense`. The original events remain in the details. On AMD processors, the standard Intel TDX unsupported message is informational. The `system.restart` check now lists process and deleted library names alongside PIDs.
+
 Doctor is written in Go. Each check runs as a separate WebAssembly module. Copy a `.wasm` file into `checks/` and Doctor will discover it the next time it starts.
 
 [Architecture and WASI protocol](architecture.md) · [Roadmap](todo.md) · [Test results](docs/m10-verification.md) (in Russian)

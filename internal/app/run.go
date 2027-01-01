@@ -31,10 +31,11 @@ type runOptions struct {
 }
 
 type task struct {
-	index int
-	heavy bool
-	fresh bool
-	run   func(*host.Sample) p.Result
+	builtin bool
+	index   int
+	heavy   bool
+	fresh   bool
+	run     func(*host.Sample) p.Result
 }
 
 type batch struct {
@@ -155,7 +156,12 @@ func (b *batch) plan(ctx context.Context, a *App, e catalog.Entry, filter string
 		return skipped(reason), nil
 	}
 	words := a.Style.Module(e.ID, e.Translations)
-	job := task{heavy: e.Execution != nil && e.Execution.Cost == "heavy", index: len(b.report.Results), run: func(sample *host.Sample) p.Result { return a.runOne(ctx, sample, e, words) }}
+	job := task{
+		builtin: e.Builtin,
+		heavy:   e.Execution != nil && e.Execution.Cost == "heavy",
+		index:   len(b.report.Results),
+		run:     func(sample *host.Sample) p.Result { return a.runOne(ctx, sample, e, words) },
+	}
 	if opt.requests != nil {
 		b.byID[e.ID] = job
 	}
@@ -224,6 +230,7 @@ type completion struct {
 // Только координатор меняет отчёт. Завершение задачи меняет её строку, а не порядок.
 func (b *batch) execute(ctx context.Context, system host.System, opt runOptions) {
 	sample := &host.Sample{System: system, History: opt.history}
+	journal := b.journalBatch()
 	finished := make(chan completion, parallelism)
 	var wg sync.WaitGroup
 	defer wg.Wait()
@@ -265,14 +272,17 @@ func (b *batch) execute(ctx context.Context, system host.System, opt runOptions)
 		case done := <-finished:
 			changed = true
 			active--
-			b.report.Results[done.index].Running = false
-			b.report.Results[done.index].Result = done.result
-			if opt.requests != nil && b.app != nil && b.app.Settings.History.Enabled {
-				completed = append(completed, b.report.Results[done.index])
-				if active == 0 && len(b.tasks) == 0 {
-					b.record(ctx, history.Report, completed)
-					completed = nil
+			for _, ready := range journal.accept(done) {
+				row := &b.report.Results[ready.index]
+				row.Running = false
+				row.Result = ready.result
+				if opt.requests != nil && b.app != nil && b.app.Settings.History.Enabled {
+					completed = append(completed, *row)
 				}
+			}
+			if len(completed) > 0 && active == 0 && len(b.tasks) == 0 {
+				b.record(ctx, history.Report, completed)
+				completed = nil
 			}
 		}
 	}

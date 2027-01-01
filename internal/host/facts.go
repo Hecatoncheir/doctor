@@ -206,7 +206,8 @@ func (s *Sample) read(ctx context.Context, name string) (any, error) {
 			return s.journal.graphics, nil
 		}
 		if name == "system.kernel" && s.journal.err == nil {
-			return compareBoots(ctx, s.journal.groups, bootEvents), nil
+			s.journal.comparison.Do(func() { s.journal.compared = compareBoots(ctx, s.journal.groups, bootEvents) })
+			return s.journal.compared, nil
 		}
 		return s.journal.groups[name], s.journal.err
 	case "storage.fstab":

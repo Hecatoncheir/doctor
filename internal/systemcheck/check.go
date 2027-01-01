@@ -25,8 +25,19 @@ func Register(id, name, en string) {
 	if id == "system.restart" {
 		check.Version = "1.1.0"
 	}
-	if id == "system.kernel" {
-		check.Version = "1.2.0"
+	if id == "hardware.dualsense" {
+		check.Category = "hardware"
+		check.Profiles = []string{"hardware", "gaming"}
+		check.Requires = []string{"system.kernel"}
+		words["compare"] = "Compare USB and Bluetooth under the same conditions. A CRC error alone does not establish a wireless fault."
+		words["context"] = "Other Bluetooth errors in the same log (no confirmed link): {0}"
+		words["transport"] = "DualSense CRC (unknown transport)"
+	}
+	if id == "system.kernel" || id == "hardware.dualsense" {
+		if id == "system.kernel" {
+			check.Version = "1.2.0"
+		}
+		words["alerts"] = "Kernel events requiring attention"
 		words["tdx.amd"] = "Intel TDX unavailable on AMD (informational)"
 		words["boots"] = "Previous boots sampled: {0}/3"
 		words["seen"] = "also seen in {0} previous samples"
@@ -51,6 +62,8 @@ func missing(in sdk.Input) sdk.Result {
 
 func evaluate(in sdk.Input, id string) sdk.Result {
 	switch id {
+	case "hardware.dualsense":
+		return dualSense(in)
 	case "system.kernel", "system.journal", "system.coredumps", "system.watchdog":
 		return Events(in, id)
 	case "system.services.user", "system.timers":
@@ -89,6 +102,10 @@ func Events(in sdk.Input, id string) sdk.Result {
 	if err != nil || v == nil {
 		return missing(in)
 	}
+	return eventReport(in, id, v)
+}
+
+func eventReport(in sdk.Input, id string, v []facts.EventGroup) sdk.Result {
 	total, notices := 0, 0
 	var details []string
 	for _, g := range v {
@@ -119,8 +136,11 @@ func Events(in sdk.Input, id string) sdk.Result {
 		label = in.Text("darwin.events", "Ошибки и сбои за последние две минуты")
 	}
 	r := counted(label, total)
-	if notices > 0 && notices == total {
-		r.Status = "INFO"
+	if id == "system.kernel" && total > 0 {
+		r.Metrics = kernelMetrics(in, v, total-notices)
+		if notices == total {
+			r.Status = "INFO"
+		}
 	}
 	if id == "hardware.usb.events" && total > 0 {
 		r.Status = "INFO"
