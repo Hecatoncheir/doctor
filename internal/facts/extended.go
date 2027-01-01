@@ -24,3 +24,8 @@ type Vulkan struct {
 	p.Vulkan
 	Error string `json:"error,omitempty"`
 }
+
+type NVMe struct {
+	p.NVMeHealth
+	CacheAge *int64 `json:"udisks_age_seconds,omitempty"`
+}

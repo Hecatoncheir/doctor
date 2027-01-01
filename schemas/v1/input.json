@@ -209,9 +209,9 @@
     "links":{"type":"array","items":{"type":"object","required":["name","up","mtu","addresses"],"properties":{"name":{"type":"string","minLength":1},"up":{"type":"boolean"},"mtu":{"type":"integer","minimum":0},"addresses":{"type":"array","items":{"type":"string","minLength":1}}}}},
     "routes":{"type":"object","required":["online","ipv6","ipv6_address","gateways","tunnels"],"properties":{"online":{"type":"boolean"},"ipv6":{"type":"boolean"},"ipv6_address":{"type":"boolean"},"gateways":{"type":"array","items":{"type":"string","minLength":1}},"tunnels":{"type":"object","additionalProperties":{"type":"integer","minimum":0}}}},
     "probe":{"type":"object","required":["state"],"properties":{"state":{"type":"string","minLength":1},"code":{"type":"integer","minimum":0},"sent":{"type":"integer","minimum":0},"received":{"type":"integer","minimum":0},"milliseconds":{"type":"number","minimum":0}}},
-    "archList":{"type":"object","required":["total","items"],"properties":{"total":{"type":"integer","minimum":0},"items":{"type":"array","items":{"type":"string","minLength":1}},"skipped":{"type":"integer","minimum":0}}},
+    "archList":{"type":"object","required":["total","items"],"properties":{"changes":{"type":"array","maxItems":50,"items":{"enum":["","identical","comments","locale","changed","unreadable"]}},"total":{"type":"integer","minimum":0},"items":{"type":"array","items":{"type":"string","minLength":1}},"skipped":{"type":"integer","minimum":0}}},
     "archKernel":{"type":"object","required":["running","installed"],"properties":{"running":{"type":"string","minLength":1},"installed":{"type":"array","items":{"type":"string","minLength":1}}}},
-    "events":{"type":"array","items":{"type":"object","required":["kind","count","first","last"],"properties":{"kind":{"type":"string","minLength":1},"count":{"type":"integer","minimum":1},"first":{"type":"string","minLength":1},"last":{"type":"string","minLength":1}}}},
+    "events":{"type":"array","items":{"type":"object","required":["kind","count","first","last"],"properties":{"boots_compared":{"type":"integer","minimum":0,"maximum":3},"boots_seen":{"type":"integer","minimum":0,"maximum":3},"limited_samples":{"type":"integer","minimum":0,"maximum":4},"kind":{"type":"string","minLength":1},"count":{"type":"integer","minimum":1},"first":{"type":"string","minLength":1},"last":{"type":"string","minLength":1}}}},
     "units":{"type":"object","required":["total","failed"],"properties":{"total":{"type":"integer","minimum":0},"failed":{"type":"array","items":{"type":"string","minLength":1}}}},
     "processFlags":{"type":"object","required":["checked","skipped","count"],"properties":{"checked":{"type":"integer","minimum":1},"skipped":{"type":"integer","minimum":0},"count":{"type":"integer","minimum":0},"pids":{"type":"array","items":{"type":"integer","minimum":1},"maxItems":25}}},
     "limit":{"type":"object","required":["used","max"],"properties":{"used":{"type":"integer","minimum":0},"max":{"type":"integer","minimum":1}}},
@@ -249,7 +249,7 @@
       "properties":{
         "controller":{"type":"string"}, "model":{"type":"string"}, "state":{"type":"string"},
         "temperature":{"type":"number"}, "max":{"type":"number"}, "critical":{"type":"number"},
-        "error":{"type":"string"},
+        "error":{"type":"string"}, "udisks_age_seconds":{"type":"integer","minimum":0},
         "smart":{
           "type":"object",
           "properties":{

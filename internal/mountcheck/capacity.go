@@ -42,6 +42,9 @@ func Capacity(in sdk.Input, kind Kind) sdk.Result {
 			value = fmt.Sprintf("%.2f %s", float64(c.Available)/(1<<30), in.Text("unit", "ГиБ"))
 		}
 		line := fmt.Sprintf("%s · %s %s (%.1f %%)", label, in.Text("free", "свободно"), value, free)
+		if kind == Space && free < 10 {
+			line += " · " + in.Text("release", "до 10% освободите {0} ГиБ", spaceNeeded(c.Total, c.Available))
+		}
 		r.Details = append(r.Details, line)
 		key := "fs." + strings.ReplaceAll(m.Device, ":", "_") + ".used"
 		r.Metrics = append(r.Metrics, sdk.Percent(key, label, 100-free))
@@ -63,4 +66,19 @@ func status(free float64) string {
 	default:
 		return "PASS"
 	}
+}
+
+// Округляем вверх до сотых ГиБ. Дробную часть считаем отдельно во избежание переполнения.
+func spaceNeeded(total, available uint64) string {
+	goal := total / 10
+	if total%10 != 0 {
+		goal++
+	}
+	if available >= goal {
+		return "0.00"
+	}
+	const gib = 1 << 30
+	delta := goal - available
+	hundredths := delta/gib*100 + (delta%gib*100+gib-1)/gib
+	return fmt.Sprintf("%d.%02d", hundredths/100, hundredths%100)
 }

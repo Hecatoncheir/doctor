@@ -6,6 +6,7 @@ type Kernel struct {
 }
 
 type ArchList struct {
+	Changes []string `json:"changes,omitempty"`
 	Total   int      `json:"total"`
 	Items   []string `json:"items"`
 	Skipped int      `json:"skipped,omitempty"`

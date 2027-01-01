@@ -27,9 +27,13 @@ type journalRow struct {
 type eventGroups map[string][]facts.EventGroup
 
 func readSystemEvents(ctx context.Context, kernel *strings.Builder) (eventGroups, error) {
+	return bootEvents(ctx, kernel, 0)
+}
+
+func bootEvents(ctx context.Context, kernel *strings.Builder, offset int) (eventGroups, error) {
 	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "journalctl", "-b", "--no-pager", "-n", "5000", "-o", "json", "--output-fields=MESSAGE,MESSAGE_ID,_TRANSPORT,PRIORITY,SYSLOG_IDENTIFIER")
+	cmd := exec.CommandContext(ctx, "journalctl", "-b", strconv.Itoa(offset), "--no-pager", "-n", "5000", "-o", "json", "--output-fields=MESSAGE,MESSAGE_ID,_TRANSPORT,PRIORITY,SYSLOG_IDENTIFIER")
 	if kernel != nil {
 		cmd.Args = append(cmd.Args, "-k")
 	}
@@ -40,7 +44,7 @@ func readSystemEvents(ctx context.Context, kernel *strings.Builder) (eventGroups
 	diagnostic.max = 8192
 	cmd.Stdout, cmd.Stderr = &out, &diagnostic
 	if err := cmd.Run(); err != nil || diagnostic.buf.Len() > 0 {
-		return nil, fmt.Errorf("journalctl: нет полной выборки текущей загрузки")
+		return nil, fmt.Errorf("journalctl: нет полной выборки загрузки")
 	}
 	return parseJournal(out.buf.Bytes(), kernel)
 }
@@ -62,7 +66,10 @@ func parseJournal(data []byte, kernel *strings.Builder) (eventGroups, error) {
 	if len(bytes.TrimSpace(data)) == 0 {
 		return nil, fmt.Errorf("журнал недоступен")
 	}
+	products := map[string]string{}
+	rows := 0
 	for line := range bytes.Lines(data) {
+		rows++
 		var row journalRow
 		if err := json.Unmarshal(line, &row); err != nil {
 			return nil, fmt.Errorf("journalctl: неверная запись")
@@ -78,7 +85,13 @@ func parseJournal(data []byte, kernel *strings.Builder) (eventGroups, error) {
 			kernel.WriteString(msg)
 			kernel.WriteByte('\n')
 		}
+		if row.Transport == "kernel" && strings.HasPrefix(msg, "usb ") {
+			groups.usbEvent(products, msg, when)
+		}
 		groups.addRow(row, when, strings.ToLower(msg))
+	}
+	if rows >= 5000 {
+		groups["limited"] = []facts.EventGroup{{}}
 	}
 	return groups, nil
 }
@@ -90,12 +103,6 @@ func (groups eventGroups) addRow(row journalRow, when, msg string) {
 	if row.Identifier == "pipewire" || row.Identifier == "wireplumber" || row.Identifier == "pipewire-pulse" {
 		if strings.Contains(msg, "xrun") || strings.Contains(msg, "underrun") || (len(row.Level) == 1 && row.Level >= "0" && row.Level <= "3") {
 			groups.record("audio.errors", row.Identifier, when)
-		}
-	}
-	if row.Transport == "kernel" && strings.HasPrefix(msg, "usb ") {
-		port, _, ok := strings.Cut(strings.TrimPrefix(msg, "usb "), ": usb disconnect")
-		if ok && usbPort.MatchString(port) {
-			groups.record("hardware.usb.events", port, when)
 		}
 	}
 	if row.Transport == "kernel" {
@@ -120,6 +127,9 @@ func (groups eventGroups) addRow(row journalRow, when, msg string) {
 }
 
 func kernelKind(msg string) string {
+	if strings.Contains(msg, "dualsense input crc") {
+		return "DualSense CRC"
+	}
 	for _, kind := range []string{"out of memory", "i/o error", "acpi", "firmware", "usb", "nvme", "pcie", "rtw89", "iwlwifi", "ath11k", "ath12k", "virt/tdx", "gpu", "watchdog", "thermal", "segfault", "bluetooth", "drm"} {
 		if strings.Contains(msg, kind) {
 			return kind
@@ -138,4 +148,56 @@ func (groups eventGroups) record(id, kind, when string) {
 	entries[i].Count++
 	entries[i].First = min(entries[i].First, when)
 	entries[i].Last = max(entries[i].Last, when)
+}
+
+// Устройство может исчезнуть из sysfs или смениться на том же порту.
+func (groups eventGroups) usbEvent(products map[string]string, msg, when string) {
+	port, body, ok := strings.Cut(strings.TrimPrefix(msg, "usb "), ": ")
+	if !ok || !usbPort.MatchString(port) {
+		return
+	}
+	switch {
+	case strings.HasPrefix(body, "new "), strings.HasPrefix(body, "New USB device found"):
+		delete(products, port)
+	case strings.HasPrefix(body, "Product: "):
+		products[port] = label(strings.TrimPrefix(body, "Product: "))
+	case strings.HasPrefix(strings.ToLower(body), "usb disconnect"):
+		name := port
+		if products[port] != "" {
+			name += " · " + products[port]
+		}
+		groups.record("hardware.usb.events", name, when)
+		delete(products, port)
+	}
+}
+
+type bootReader func(context.Context, *strings.Builder, int) (eventGroups, error)
+
+// Сравниваем только категории ошибок. В WASM не передаём тексты сообщений.
+func compareBoots(ctx context.Context, current eventGroups, read bootReader) []facts.EventGroup {
+	result := slices.Clone(current["system.kernel"])
+	if len(result) == 0 {
+		return result
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	compared, limited := 0, len(current["limited"])
+	seen := map[string]int{}
+	for offset := -1; offset >= -3 && ctx.Err() == nil; offset-- {
+		previous, err := read(ctx, &strings.Builder{}, offset)
+		if err != nil {
+			continue
+		}
+		compared++
+		limited += len(previous["limited"])
+		for _, group := range previous["system.kernel"] {
+			seen[group.Kind]++
+		}
+	}
+	for i, g := range result {
+		result[i].Compared = &compared
+		result[i].Seen = seen[g.Kind]
+		result[i].Limited = limited
+	}
+	return result
 }

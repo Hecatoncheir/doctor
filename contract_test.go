@@ -114,10 +114,20 @@ func TestHardwareWASM(t *testing.T) {
 	} {
 		check("storage.nvme", "storage.nvme.smart", test.data, test.status, test.fragment)
 	}
+	check("storage.nvme", "storage.nvme.smart", `[{"controller":"nvme1","udisks_age_seconds":1801,"error":"stale"}]`, "UNKNOWN", "старше 30 минут")
+	check("storage.nvme", "storage.nvme.smart", `[{"controller":"nvme1","udisks_age_seconds":10,"smart":{"critical_warning":0}}]`, "UNKNOWN", "UDisks2")
+	check("hardware.pcie", "hardware.pcie", `[{"name":"pci","state":"bound"}]`, "INFO", "драйвер подключён")
+	check("hardware.pcie", "hardware.pcie", `[{"name":"pci","state":"probe_failed"}]`, "WARN", "драйвер не запустился")
+	check("arch.pacnew", "arch.pacnew", `{"total":1,"items":["locale.gen.pacnew"],"changes":["locale"]}`, "WARN", "сохраните включённые локали")
+	check("system.kernel", "system.kernel", `[{"kind":"wifi","count":1,"first":"a","last":"b","boots_compared":2}]`, "WARN", "новая группа")
+	check("system.kernel", "system.kernel", `[{"kind":"wifi","count":1,"first":"a","last":"b","boots_compared":0}]`, "WARN", "недоступны")
+	check("hardware.sensors", "hardware.sensors", `[{"chip":"cpu","label":"A","celsius":83,"max":83,"critical":92}]`, "WARN", "порог датчика")
+	check("hardware.sensors", "hardware.sensors", `[{"chip":"cpu","label":"A","celsius":92,"max":83,"critical":92}]`, "CRITICAL", "критический порог")
+	check("hardware.sensors", "hardware.sensors", `[{"chip":"nvme-a","label":"Composite","celsius":83,"max":85},{"chip":"nvme-a","label":"Sensor 2","celsius":81,"max":65261.85}]`, "WARN", "Sensor 2")
 	check("hardware.sensors", "hardware.sensors", `[{"chip":"nvme-pci-0100","label":"A","celsius":80,"max":65261.85}]`, "WARN", "ориентир Doctor")
 	check("hardware.sensors", "hardware.sensors", `[{"chip":"nvme-pci-0100","label":"A","celsius":79,"max":79}]`, "WARN", "порог датчика")
 	check("hardware.sensors", "hardware.sensors", `[{"chip":"nvme-pci-0100","label":"A","celsius":82,"max":85}]`, "INFO", "Максимум")
-	check("hardware.sensors", "hardware.sensors", `[{"chip":"nvme-pci-0100","label":"A","celsius":88},{"chip":"nvme-pci-0200","label":"B","celsius":82,"critical":82},{"chip":"cpu","label":"CPU","celsius":92}]`, "FAIL", "критический порог")
+	check("hardware.sensors", "hardware.sensors", `[{"chip":"nvme-pci-0100","label":"A","celsius":88},{"chip":"nvme-pci-0200","label":"B","celsius":82,"critical":82},{"chip":"cpu","label":"CPU","celsius":92}]`, "CRITICAL", "критический порог")
 	check("hardware.sensors", "hardware.sensors", "[]", "UNKNOWN", "Нет показаний")
 	check("hardware.sensors", "hardware.sensors", `[{"chip":"foo","label":"A","celsius":43},{"chip":"bar","device":"SSD","label":"B","celsius":82}]`, "INFO", "Максимум 82.0 °C · SSD (bar) · B")
 }

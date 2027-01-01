@@ -108,21 +108,24 @@ func temperatureInputs(raw json.RawMessage) []facts.Temperature {
 
 var controllerName = regexp.MustCompile("^nvme[0-9]+$")
 
-func nvmeHealth(ctx context.Context) ([]p.NVMeHealth, error) {
+func nvmeHealth(ctx context.Context) ([]facts.NVMe, error) {
 	dirs, err := os.ReadDir(controllers)
 	if err != nil {
 		return nil, err
 	}
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	result := []p.NVMeHealth{}
+	result := []facts.NVMe{}
 	for _, dir := range dirs {
 		name := dir.Name()
 		if !controllerName.MatchString(name) {
 			continue
 		}
-		entry := nvmeController(filepath.Join(controllers, name))
+		entry := facts.NVMe{NVMeHealth: nvmeController(filepath.Join(controllers, name))}
 		entry.SMART, entry.Error = readSMART(ctx, "/dev/"+name)
+		if entry.SMART == nil {
+			cachedSMART(ctx, &entry)
+		}
 		result = append(result, entry)
 	}
 	return result, nil

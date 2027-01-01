@@ -171,6 +171,10 @@ func (a *App) missingTools(e catalog.Entry, words map[string]string) []p.Tool {
 		if a.Manager.Available(tool.Binary) {
 			continue
 		}
+		// SMART можно получить из кеша UDisks2 без прямого чтения устройства.
+		if tool.Binary == "nvme" && slices.Contains(e.Requires, "storage.nvme.smart") && a.Manager.Available("busctl") && host.HasUDisks() {
+			continue
+		}
 		if v := words["tool."+tool.Binary]; v != "" {
 			tool.Description = v
 		}

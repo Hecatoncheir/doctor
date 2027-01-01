@@ -24,7 +24,7 @@ func main() {
 		Run:       check,
 		ID:        "hardware.sensors",
 		Name:      "Датчики температуры",
-		Version:   "1.3.0",
+		Version:   "1.4.0",
 		Platforms: []string{"linux"},
 		Requires:  []string{"hardware.sensors"},
 		Tools: []sdk.Tool{{
@@ -51,21 +51,26 @@ func validLimit(limit *float64) bool {
 }
 
 func assess(in sdk.Input, t facts.Temperature) sdk.Result {
-	if !strings.HasPrefix(t.Chip, "nvme-") {
-		return sdk.Info("")
+	line := reading(t)
+	status := "INFO"
+	if validLimit(t.Max) && (!validLimit(t.Critical) || *t.Max <= *t.Critical) {
+		line += fmt.Sprintf(" · %s %.2f °C", in.Text("limit", "порог датчика"), *t.Max)
+		if t.Celsius >= *t.Max {
+			status = "WARN"
+		}
+	} else if strings.HasPrefix(t.Chip, "nvme-") && !validLimit(t.Critical) {
+		line += fmt.Sprintf(" · %s %.2f °C", in.Text("estimate", "ориентир Doctor"), float64(advisoryLimit))
+		if t.Celsius >= advisoryLimit {
+			status = "WARN"
+		}
 	}
-	alert := func(label string, limit float64) string {
-		return fmt.Sprintf("%s · %s %.2f °C", reading(t), label, limit)
+	if validLimit(t.Critical) {
+		line += fmt.Sprintf(" · %s %.2f °C", in.Text("critical", "критический порог датчика"), *t.Critical)
+		if t.Celsius >= *t.Critical {
+			status = "CRITICAL"
+		}
 	}
-	switch {
-	case validLimit(t.Critical) && t.Celsius >= *t.Critical:
-		return sdk.Fail(alert(in.Text("critical", "критический порог датчика"), *t.Critical))
-	case validLimit(t.Max) && t.Celsius >= *t.Max:
-		return sdk.Warn(alert(in.Text("limit", "порог датчика"), *t.Max))
-	case !validLimit(t.Max) && t.Celsius >= advisoryLimit:
-		return sdk.Warn(alert(in.Text("estimate", "ориентир Doctor"), advisoryLimit))
-	}
-	return sdk.Info("")
+	return sdk.Result{Status: status, Message: line}
 }
 
 func check(in sdk.Input) sdk.Result {
@@ -82,11 +87,11 @@ func check(in sdk.Input) sdk.Result {
 		}
 		alert := assess(in, v)
 		if alert.Status == "INFO" {
-			details = append(details, reading(v))
+			details = append(details, alert.Message)
 			continue
 		}
 		details = append(details, alert.Status+" · "+alert.Message)
-		if worst.Status == "INFO" || alert.Status == "FAIL" {
+		if worst.Status == "INFO" || alert.Status == "CRITICAL" {
 			worst = alert
 		}
 	}

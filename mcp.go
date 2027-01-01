@@ -194,5 +194,6 @@ func localServer(changes bool) *mcp.Server {
 }
 
 func serveMCP(ctx context.Context) error {
+	restoreMCPSession(ctx)
 	return newServer().Run(ctx, &mcp.StdioTransport{})
 }

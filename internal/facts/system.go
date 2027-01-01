@@ -2,10 +2,13 @@ package facts
 
 // EventGroup не содержит текст журнала, идентификаторы пользователей или имена файлов.
 type EventGroup struct {
-	Kind  string `json:"kind"`
-	Count int    `json:"count"`
-	First string `json:"first"`
-	Last  string `json:"last"`
+	Compared *int   `json:"boots_compared,omitempty"`
+	Seen     int    `json:"boots_seen,omitempty"`
+	Limited  int    `json:"limited_samples,omitempty"`
+	Kind     string `json:"kind"`
+	Count    int    `json:"count"`
+	First    string `json:"first"`
+	Last     string `json:"last"`
 }
 
 type UnitState struct {

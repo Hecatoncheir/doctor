@@ -191,8 +191,11 @@ func (s *Sample) read(ctx context.Context, name string) (any, error) {
 		default:
 			return s.gpus.readings, nil
 		}
-	case "graphics.events", "storage.errors", "memory.oom", "system.kernel", "system.watchdog", "hardware.usb.events":
+	case "hardware.pcie", "graphics.events", "storage.errors", "memory.oom", "system.kernel", "system.watchdog", "hardware.usb.events":
 		s.journalOnce.Do(func() { s.journal = readEvents(ctx) })
+		if name == "hardware.pcie" {
+			return pciReport("/sys/bus/pci/devices", s.journal.pci, s.journal.err)
+		}
 		if name == "memory.oom" {
 			return p.OOM{Kills: vmCounters()["oom_kill"], Recent: s.journal.oom}, nil
 		}
@@ -201,6 +204,9 @@ func (s *Sample) read(ctx context.Context, name string) (any, error) {
 		}
 		if name == "graphics.events" {
 			return s.journal.graphics, nil
+		}
+		if name == "system.kernel" && s.journal.err == nil {
+			return compareBoots(ctx, s.journal.groups, bootEvents), nil
 		}
 		return s.journal.groups[name], s.journal.err
 	case "storage.fstab":
@@ -256,7 +262,7 @@ func (s *Sample) read(ctx context.Context, name string) (any, error) {
 		}
 		s.growthOnce.Do(func() { s.growth, s.growthErr = s.History.measure(ctx) })
 		return s.growth, s.growthErr
-	case "hardware.fans", "hardware.cooling", "hardware.board", "hardware.pcie", "hardware.bluetooth", "hardware.usb", "audio.pipewire", "hardware.firmware", "power.battery", "power.peripherals", "power.profile":
+	case "hardware.fans", "hardware.cooling", "hardware.board", "hardware.bluetooth", "hardware.usb", "audio.pipewire", "hardware.firmware", "power.battery", "power.peripherals", "power.profile":
 		return devices(ctx, name)
 	case "audio.errors", "system.journal", "system.coredumps":
 		s.eventsOnce.Do(func() { s.events, s.eventsErr = readSystemEvents(ctx, nil) })

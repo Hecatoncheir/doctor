@@ -22,6 +22,13 @@ func Register(id, name, en string) {
 	c := sdk.Check{ID: id, Name: name, Version: "1.0.0", Category: "arch", Platforms: []string{"arch"}, Profiles: []string{"arch"},
 		Execution: policy, Requires: []string{id}, Translations: sdk.Translations{"en": words}, Run: func(in sdk.Input) sdk.Result { return evaluate(in, id, name) }}
 	switch id {
+	case "arch.pacnew":
+		c.Version = "1.1.0"
+		words["identical"] = "Identical files"
+		words["comments"] = "Only blank lines or # comments differ"
+		words["locale"] = "Keep the enabled locales when merging"
+		words["changed"] = "Active lines differ. Review and merge manually"
+		words["unreadable"] = "Comparison unavailable"
 	case "arch.integrity", "arch.rebuild":
 		policy.Cost = "heavy"
 	case "arch.aur", "arch.updates", "arch.mirrors":
@@ -146,6 +153,14 @@ func list(in sdk.Input, id, name string) sdk.Result {
 	}
 	r := sdk.Pass(fmt.Sprintf("%s · %d", in.Text("name", name), v.Total))
 	r.Details = v.Items
+	if id == "arch.pacnew" {
+		descriptions := map[string]string{"identical": "Файлы совпадают", "comments": "Различаются только пустые строки или строки с #", "locale": "При слиянии сохраните включённые локали", "changed": "Различаются активные строки. Сверьте и объедините вручную", "unreadable": "Сравнение недоступно"}
+		for i, key := range v.Changes {
+			if i < len(r.Details) && descriptions[key] != "" {
+				r.Details[i] += " · " + in.Text(key, descriptions[key])
+			}
+		}
+	}
 	switch id {
 	case "arch.dkms":
 		if v.Total > len(v.Items) {

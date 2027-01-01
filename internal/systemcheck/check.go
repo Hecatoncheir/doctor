@@ -22,6 +22,14 @@ func Register(id, name, en string) {
 		Requires: []string{id}, Execution: &sdk.Execution{Cost: "periodic"},
 		Translations: sdk.Translations{"en": words}, Run: func(in sdk.Input) sdk.Result { return evaluate(in, id) },
 	}
+	if id == "system.kernel" {
+		check.Version = "1.1.0"
+		words["boots"] = "Previous boots sampled: {0}/3"
+		words["seen"] = "also seen in {0} previous samples"
+		words["new"] = "new in the available samples"
+		words["limited"] = "samples at the 5000 entry limit: {0}"
+		words["nohistory"] = "Previous boot logs unavailable"
+	}
 	if id == "system.journal" {
 		check.Platforms = []string{"linux", "windows", "darwin"}
 		words["windows.events"] = "Errors in up to 5000 recent System events"
@@ -84,7 +92,15 @@ func Events(in sdk.Input, id string) sdk.Result {
 			return missing(in)
 		}
 		total += g.Count
-		details = append(details, fmt.Sprintf("%s × %d · %s — %s", g.Kind, g.Count, g.First, g.Last))
+		line := fmt.Sprintf("%s × %d · %s — %s", g.Kind, g.Count, g.First, g.Last)
+		if g.Compared != nil && *g.Compared > 0 {
+			if g.Seen > 0 {
+				line += " · " + in.Text("seen", "повторяется, предыдущих выборок с этой группой — {0}", fmt.Sprint(g.Seen))
+			} else {
+				line += " · " + in.Text("new", "новая группа в доступных выборках")
+			}
+		}
+		details = append(details, line)
 	}
 	label := in.Text("events", "События в последних 5000 записях текущей загрузки")
 	switch in.OS {
@@ -101,6 +117,17 @@ func Events(in sdk.Input, id string) sdk.Result {
 				r.Status = "WARN"
 			}
 		}
+	}
+	if len(v) > 0 && v[0].Compared != nil {
+		g := v[0]
+		info := in.Text("boots", "Проверено предыдущих загрузок · {0}/3", fmt.Sprint(*g.Compared))
+		if *g.Compared == 0 {
+			info = in.Text("nohistory", "Журналы предыдущих загрузок недоступны")
+		}
+		if g.Limited > 0 {
+			info += " · " + in.Text("limited", "выборок с лимитом 5000 записей · {0}", fmt.Sprint(g.Limited))
+		}
+		details = append([]string{info}, details...)
 	}
 	r.Details = details[:min(60, len(details))]
 	return r

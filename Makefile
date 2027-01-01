@@ -19,7 +19,7 @@ $(filter builtin/arch-%,$(MODULES)): $(wildcard internal/archcheck/*.go internal
 $(filter builtin/system-%,$(MODULES)): $(wildcard internal/systemcheck/*.go internal/facts/*.go)
 $(filter builtin/gpu-%,$(MODULES)): $(wildcard internal/gpucheck/*.go)
 builtin/storage-mounts.wasm builtin/storage-inodes.wasm: $(wildcard internal/mountcheck/*.go)
-builtin/graphics-vulkan.wasm builtin/hardware-sensors.wasm builtin/memory-swap.wasm builtin/storage-large.wasm: $(wildcard internal/facts/*.go)
+builtin/storage-nvme.wasm builtin/graphics-vulkan.wasm builtin/hardware-sensors.wasm builtin/memory-swap.wasm builtin/storage-large.wasm: $(wildcard internal/facts/*.go)
 builtin/%.wasm: modules/%/*.go $(SDK_SOURCES) go.mod
 	@mkdir -p builtin
 	GOOS=wasip1 GOARCH=wasm go build -trimpath -ldflags="-s -w" -o $@ ./modules/$*

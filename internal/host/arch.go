@@ -179,6 +179,7 @@ func initImages(root, boot string) ([]facts.Initramfs, error) {
 }
 
 func configRemnants(ctx context.Context, root string) (facts.ArchList, error) {
+	var changes []string
 	var items []string
 	skipped := 0
 	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
@@ -193,12 +194,20 @@ func configRemnants(ctx context.Context, root string) (facts.ArchList, error) {
 			return nil
 		}
 		if d.Type().IsRegular() && (strings.HasSuffix(path, ".pacnew") || strings.HasSuffix(path, ".pacsave")) {
+			if len(items) < 50 {
+				change := ""
+				if strings.HasSuffix(path, ".pacnew") {
+					change = configChange(path)
+				}
+				changes = append(changes, change)
+			}
 			items = append(items, filepath.Base(path))
 		}
 		return nil
 	})
 	v := archList(items)
 	v.Skipped = skipped
+	v.Changes = changes
 	return v, err
 }
 

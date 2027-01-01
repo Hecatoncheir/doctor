@@ -11,6 +11,7 @@ import (
 // Модули получают только сводные счётчики из одной выборки, без строк журнала.
 type kernelEvents struct {
 	groups   eventGroups
+	pci      map[string]pciFailure
 	err      error
 	oom      *int
 	graphics *p.GraphicsEvents
@@ -24,7 +25,7 @@ func readEvents(ctx context.Context) *kernelEvents {
 		return &kernelEvents{err: err}
 	}
 	log := messages.String()
-	return &kernelEvents{groups: groups, oom: new(oomMessages(log)), graphics: parseGraphicsEvents(log), storage: storageErrors(log)}
+	return &kernelEvents{groups: groups, pci: pciFailures(log), oom: new(oomMessages(log)), graphics: parseGraphicsEvents(log), storage: storageErrors(log)}
 }
 
 var diskPatterns = []struct {

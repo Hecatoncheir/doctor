@@ -22,8 +22,7 @@ func devices(ctx context.Context, id string) ([]facts.Device, error) {
 		return cooling("/sys/class/thermal")
 	case "hardware.board":
 		return board("/sys/class/dmi/id", "/sys/firmware/efi")
-	case "hardware.pcie":
-		return pciLinks("/sys/bus/pci/devices")
+
 	case "hardware.usb":
 		return usbDevices("/sys/bus/usb/devices")
 	case "hardware.bluetooth":

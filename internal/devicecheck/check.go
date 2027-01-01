@@ -17,6 +17,17 @@ func Register(id, name, en string) {
 			"cycles": "Cycles", "wear": "Wear", "speed": "Mbit/s", "events": "Events in the last 5000 journal entries this boot",
 			"connected": "Connected", "on": "Enabled", "off": "Disabled", "alarm": "Alarm",
 		}}, Run: func(in sdk.Input) sdk.Result { return evaluate(in, id, name) }}
+	if id == "hardware.pcie" || id == "hardware.usb.events" {
+		c.Version = "1.1.0"
+	}
+	if id == "hardware.pcie" {
+		words := c.Translations["en"]
+		words["allocation"] = "PCIe resource assignment failed during boot. Check bridge windows"
+		words["probe_failed"] = "PCIe allocation and driver probe failed. Compare the previous boot"
+		words["bound"] = "Driver now bound after a PCIe allocation error"
+		words["removed"] = "Device no longer present after a PCIe allocation error"
+		words["journal_missing"] = "PCIe allocation log unavailable"
+	}
 	switch id {
 	case "hardware.fans", "hardware.cooling":
 		c.Execution.Cost = "light"
@@ -41,6 +52,9 @@ func evaluate(in sdk.Input, id, name string) sdk.Result {
 	r := sdk.Info(fmt.Sprintf("%s · %d", in.Text("name", name), len(devices)))
 	for _, d := range devices {
 		line, state := describe(in, id, d)
+		if id == "hardware.pcie" && state == "WARN" && r.Status != "WARN" {
+			r.Message = line
+		}
 		if state == "WARN" || (state == "UNKNOWN" && r.Status != "WARN") {
 			r.Status = state
 		}
@@ -48,6 +62,7 @@ func evaluate(in sdk.Input, id, name string) sdk.Result {
 			r.Details = append(r.Details, line)
 		}
 	}
+
 	if len(devices) == 1 {
 		r.Message = r.Details[0]
 		r.Details = nil
@@ -74,6 +89,18 @@ func describe(in sdk.Input, id string, d facts.Device) (string, string) {
 		}
 		text += fmt.Sprintf(" · %.0f / %.0f", v["cur_state"], v["max_state"])
 	case "hardware.pcie":
+		switch d.State {
+		case "allocation":
+			return text + " · " + in.Text("allocation", "При загрузке не выделены ресурсы PCIe. Проверьте окна моста"), "WARN"
+		case "probe_failed":
+			return text + " · " + in.Text("probe_failed", "Не выделены ресурсы PCIe, драйвер не запустился. Сравните с предыдущей загрузкой"), "WARN"
+		case "bound":
+			return text + " · " + in.Text("bound", "После ошибки выделения ресурсов PCIe драйвер подключён"), "INFO"
+		case "removed":
+			return text + " · " + in.Text("removed", "После ошибки PCIe устройство больше не обнаружено"), "INFO"
+		case "journal_missing":
+			return in.Text("journal_missing", "Нет доступа к журналу распределения ресурсов PCIe"), "UNKNOWN"
+		}
 		text += " · " + d.State
 		if width, ok := v["current_link_width"]; ok {
 			text += fmt.Sprintf(" ×%.0f", width)

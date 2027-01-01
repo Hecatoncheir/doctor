@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/Hecatoncheir/doctor/internal/facts"
 	"github.com/Hecatoncheir/doctor/sdk"
 )
 
@@ -12,7 +13,7 @@ func main() {
 		Category: "storage", Profiles: []string{"storage", "hardware"},
 		Monitoring: &sdk.Monitoring{Supported: true, Interval: 300}, Execution: &sdk.Execution{Cost: "periodic"},
 		Translations: sdk.Translations{"en": {
-			"name":         "NVMe devices",
+			"name": "NVMe devices", "cached": "UDisks2 · {0} s ago", "stale": "SMART data older than 30 minutes",
 			"tool.nvme":    "Read NVMe SMART data",
 			"empty":        "No NVMe data",
 			"none":         "No NVMe controllers detected",
@@ -29,7 +30,7 @@ func main() {
 			"wear":         "wear {0}%",
 			"spare":        "spare {0}% (threshold {1}%)",
 			"errors":       "media errors {0}",
-			"partial":      "incomplete SMART data. Check which fields nvme-cli reports",
+			"partial":      "incomplete SMART data",
 			"state":        "controller state",
 			"temp":         "Composite temperature",
 			"wear.label":   "Wear", "spare.label": "Spare", "errors.label": "Media errors",
@@ -44,7 +45,7 @@ func main() {
 		Run:         check,
 		ID:          "storage.nvme",
 		Name:        "Устройства NVMe",
-		Version:     "1.4.0",
+		Version:     "1.5.0",
 		Recommended: true,
 		Platforms:   []string{"linux"},
 		Requires:    []string{"storage.nvme.smart"},
@@ -64,7 +65,7 @@ const (
 )
 
 func check(in sdk.Input) sdk.Result {
-	devices, err := sdk.Fact[[]sdk.NVMeHealth](in, "storage.nvme.smart")
+	devices, err := sdk.Fact[[]facts.NVMe](in, "storage.nvme.smart")
 	if err != nil {
 		return sdk.Unknown(in.Text("empty", "Нет данных NVMe"))
 	}
@@ -75,14 +76,17 @@ func check(in sdk.Input) sdk.Result {
 	var details []string
 	var metrics []sdk.Metric
 	for _, d := range devices {
-		severity, message := assess(in, d)
-		state, summary := controllerStatus(in, d)
+		severity, message := assess(in, d.NVMeHealth)
+		state, summary := controllerStatus(in, d.NVMeHealth)
+		if d.CacheAge != nil {
+			message = in.Text("cached", "UDisks2 · {0} с назад", fmt.Sprint(*d.CacheAge)) + " · " + message
+		}
 		if summary != "" {
 			message = summary + " · " + message
 		}
 		severity = max(severity, state)
 		if len(metrics) <= 250 {
-			metrics = append(metrics, controllerMetrics(in, d)...)
+			metrics = append(metrics, controllerMetrics(in, d.NVMeHealth)...)
 		}
 		label := strings.TrimSpace(d.Controller + " " + d.Model)
 		details = append(details, label+" · "+message)
@@ -105,6 +109,8 @@ func check(in sdk.Input) sdk.Result {
 
 func assess(in sdk.Input, d sdk.NVMeHealth) (int, string) {
 	switch d.Error {
+	case "stale":
+		return unknown, in.Text("stale", "данные SMART старше 30 минут")
 	case "missing_tool":
 		return unknown, in.Text("tool_missing", "Утилита nvme не найдена. Установите nvme-cli")
 	case "permission":
@@ -146,7 +152,7 @@ func assess(in sdk.Input, d sdk.NVMeHealth) (int, string) {
 		}
 	}
 	if s.Warning == nil || s.Used == nil || s.Spare == nil || s.Threshold == nil || s.MediaErrors == nil {
-		fields = append(fields, in.Text("partial", "неполные данные SMART. Проверьте доступные поля в отчёте nvme-cli"))
+		fields = append(fields, in.Text("partial", "неполные данные SMART"))
 		level = max(level, unknown)
 	}
 	return level, strings.Join(fields, ", ")
