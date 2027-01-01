@@ -9,9 +9,10 @@ build: builtin/official.wasm
 minimal:
 	go build -trimpath -ldflags="$(LDFLAGS) -X main.officialDigest=$(OFFICIAL_SHA256)" -tags minimal -o doctor-minimal .
 modules: $(MODULES) builtin/official.wasm
-builtin/official.wasm: $(wildcard modules/*/*.go internal/archcheck/*.go internal/systemcheck/*.go internal/gpucheck/*.go internal/facts/*.go internal/mountcheck/*.go internal/cmd/bundle/*.go) $(SDK_SOURCES) go.mod
+builtin/official.wasm: $(wildcard modules/*/*.go internal/netcheck/*.go internal/archcheck/*.go internal/systemcheck/*.go internal/gpucheck/*.go internal/facts/*.go internal/mountcheck/*.go internal/cmd/bundle/*.go) $(SDK_SOURCES) go.mod
 	@mkdir -p builtin
 	GOOS=$(shell go env GOHOSTOS) GOARCH=$(shell go env GOHOSTARCH) go run ./internal/cmd/bundle
+$(filter builtin/network-%,$(MODULES)): $(wildcard internal/netcheck/*.go internal/facts/*.go)
 $(filter builtin/arch-%,$(MODULES)): $(wildcard internal/archcheck/*.go internal/facts/*.go)
 $(filter builtin/system-%,$(MODULES)): $(wildcard internal/systemcheck/*.go internal/facts/*.go)
 $(filter builtin/gpu-%,$(MODULES)): $(wildcard internal/gpucheck/*.go)

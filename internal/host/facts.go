@@ -54,6 +54,8 @@ func (s System) Applies(m p.Manifest) bool {
 
 func Known(name string) bool {
 	switch name {
+	case "network.interfaces", "network.gateway", "network.dns", "network.internet", "network.latency", "network.traffic", "network.wifi", "network.vpn", "network.proxy", "network.mtu", "network.ipv6":
+		return true
 	case "arch.kernel", "arch.dkms", "arch.initramfs", "arch.reboot", "arch.pacnew", "arch.aur", "arch.foreign", "arch.updates", "arch.orphans", "arch.cache", "arch.ignored", "arch.rebuild", "arch.integrity", "arch.mirrors", "arch.keyring":
 		return true
 	case "system.kernel", "system.journal", "system.watchdog", "system.coredumps", "system.services.user", "system.timers", "system.time", "system.restart", "system.zombies", "system.limits", "system.boot", "system.boot.slow":
@@ -72,6 +74,7 @@ func Known(name string) bool {
 
 // Sample разделяется между параллельными проверками одного отчёта.
 type Sample struct {
+	network                                              netSample
 	eventsOnce                                           sync.Once
 	events                                               eventGroups
 	eventsErr                                            error
@@ -93,7 +96,7 @@ func ValidateSource(m p.Manifest, name string) error {
 		return fmt.Errorf("%s запрашивает неизвестный источник %q", m.ID, name)
 	}
 	switch name {
-	case "arch.aur", "arch.updates", "arch.mirrors":
+	case "arch.aur", "arch.updates", "arch.mirrors", "network.dns", "network.internet", "network.latency":
 		if m.Execution == nil || !m.Execution.Network {
 			return fmt.Errorf("%s требует разрешения сети", name)
 		}
@@ -132,6 +135,9 @@ func (s *Sample) read(ctx context.Context, name string) (any, error) {
 	}
 	if s.OS != "linux" {
 		return nil, fmt.Errorf("для этой ОС нет источника данных")
+	}
+	if strings.HasPrefix(name, "network.") {
+		return s.network.read(ctx, name)
 	}
 	if strings.HasPrefix(name, "arch.") && s.Distro == "arch" {
 		return archSource(ctx, name)

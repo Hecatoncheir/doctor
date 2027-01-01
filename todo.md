@@ -156,11 +156,11 @@
   - [x] `arch.pacnew`, `arch.aur`, `arch.foreign`, `arch.updates` — .pacnew/.pacsave, yay, сторонние пакеты, checkupdates.
   - [x] `arch.orphans`, `arch.cache`, `arch.ignored`, `arch.rebuild` — кандидаты на очистку, объём архивов, исключения и признаки необходимости пересборки. Использовать #44, #54 и #55.
   - [x] `arch.integrity`, `arch.mirrors`, `arch.keyring` — целостность файлов, актуальность зеркал и пакет ключей. Исключить частичные обновления.
-- [ ] [#33](https://github.com/Hecatoncheir/doctor/issues/33) **Сеть и интернет**
-  - [ ] `network.interfaces`, `network.gateway`, `network.dns`, `network.internet` — адреса, шлюз, маршруты, DNS, доступность HTTPS. Различать автономный режим и сбой.
-  - [ ] `network.latency`, `network.traffic`, `network.wifi` — задержки, потери, скорость и качество сигнала.
-  - [ ] `network.vpn`, `network.proxy`, `network.mtu`, `network.ipv6` — маршруты VPN, настройки прокси без секретов, MTU и IPv6.
-  - [ ] Разделить локальную диагностику и внешние запросы. Проверить отсутствие внешнего трафика по умолчанию.
+- [x] [#33](https://github.com/Hecatoncheir/doctor/issues/33) **Сеть и интернет**
+  - [x] `network.interfaces`, `network.gateway`, `network.dns`, `network.internet` — адреса, шлюз, маршруты, DNS, доступность HTTPS. Различать автономный режим и сбой.
+  - [x] `network.latency`, `network.traffic`, `network.wifi` — задержки, потери, скорость и качество сигнала.
+  - [x] `network.vpn`, `network.proxy`, `network.mtu`, `network.ipv6` — маршруты VPN, настройки прокси без секретов, MTU и IPv6.
+  - [x] Разделить локальную диагностику и внешние запросы. Проверить отсутствие внешнего трафика по умолчанию.
 - [ ] [#35](https://github.com/Hecatoncheir/doctor/issues/35) **Оборудование и периферия**
   - [ ] Обороты вентиляторов, охлаждение, модель платы, BIOS/UEFI, скорость и ширина линии PCIe.
   - [ ] Bluetooth, состояние подключений и заряд, USB, согласованная скорость, повторные отключения.
