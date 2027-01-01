@@ -32,16 +32,16 @@ Use <kbd>↑</kbd> and <kbd>↓</kbd> to select a check. Press <kbd>→</kbd> to
 | Automate diagnostics | [Commands and JSON](#commands) · [MCP server](mcp.md) |
 | Add a check | [WASM modules](#add-a-check) · [Go SDK](sdk/readme.md) · [Ready-to-use modules](https://github.com/Hecatoncheir/doctor-checks) |
 
-[Doctor v1.1.0](https://github.com/Hecatoncheir/doctor/releases/tag/v1.1.0) includes [104 built-in checks](#built-in-checks). Arch Linux has the broadest coverage. On Windows and macOS, Doctor can check the system volume, memory, services, and logs. [Platform support](#other-operating-systems) depends on the data sources available on your system.
+[Doctor v1.2.0](https://github.com/Hecatoncheir/doctor/releases/tag/v1.2.0) includes [104 built-in checks](#built-in-checks). Arch Linux has the broadest coverage. On Windows and macOS, Doctor can check the system volume, memory, services, and logs. [Platform support](#other-operating-systems) depends on the data sources available on your system.
 
 Doctor is written in Go. Each check runs as a separate WebAssembly module. Copy a `.wasm` file into `checks/` and Doctor will discover it the next time it starts.
 
 [Architecture and WASI protocol](architecture.md) · [Roadmap](todo.md) · [Test results](docs/m10-verification.md) (in Russian)
 
 <details>
-<summary>What's new in v1.1.0 and which hardware still needs testing</summary>
+<summary>What's new in v1.2.0 and which hardware still needs testing</summary>
 
-This release adds SMART readings through UDisks2, comparisons across Linux boots, and PCIe error diagnostics. It also improves access to graphical sessions through MCP. [Full changelog](changelog.md).
+Doctor Desktop is now available for three operating systems. Both the terminal and the desktop app show grouped checks with live progress indicators. [Full changelog](changelog.md).
 
 **Hardware coverage.** This release still needs validation on physical [SATA SSDs and HDDs](https://github.com/Hecatoncheir/doctor/issues/30), [AMD and Intel GPUs](https://github.com/Hecatoncheir/doctor/issues/34), and [a machine with accessible EDAC counters and SMBIOS tables](https://github.com/Hecatoncheir/doctor/issues/62). See the [test report](docs/m5-verification.md) for results and limitations.
 
@@ -49,7 +49,17 @@ This release adds SMART readings through UDisks2, comparisons across Linux boots
 
 ## Install from a release
 
-On the [releases page](https://github.com/Hecatoncheir/doctor/releases), choose an installer whose name starts with `Doctor-`. It includes the standard build with built-in checks. Choose `amd64` for Intel or AMD processors and `arm64` for 64-bit ARM.
+Choose your interface on the [releases page](https://github.com/Hecatoncheir/doctor/releases).
+
+**Doctor Desktop** bundles its own engine and leaves your CLI installation unchanged.
+
+| OS | File | Installation |
+|---|---|---|
+| Linux x86-64 | `Doctor-Desktop-v1.2.0-linux-amd64.run` | Run `sh ./Doctor-Desktop-v1.2.0-linux-amd64.run` without sudo |
+| Windows x64 | `Doctor-Desktop-v1.2.0-windows-amd64-setup.exe` | Run the installer and open Doctor Desktop from the Start menu |
+| macOS | `Doctor-Desktop-v1.2.0-macos-universal.dmg` | Drag Doctor Desktop to Applications |
+
+**For the terminal**, choose a `Doctor-v…` installer. It includes the standard build with built-in checks. Choose `amd64` for Intel or AMD processors and `arm64` for 64-bit ARM.
 
 | OS | File | Installation |
 |---|---|---|
@@ -545,7 +555,7 @@ Turning monitoring off stops the timer and service and removes both unit files a
 
 ## Local client
 
-[Doctor Desktop](desktop/README.md) is an experimental Flutter client for Linux. Run `make desktop-linux` to build the window and its Go companion. It displays resource charts, check details and live MCP activity. Use `doctor mcp` from the same build to publish events.
+[Doctor Desktop](desktop/README.md) is an experimental Flutter client for Linux, Windows and macOS. Run `make desktop-linux` to build the window and its Go companion. It displays resource charts, check details and live MCP activity. Use `doctor mcp` from the same build to publish events.
 
 `doctor service` provides diagnostics to a graphical application over child process pipes. Run the Python 3 and Tk example with `python3 examples/gui.py /path/to/doctor storage.space`. The client can display and refresh check results. Use the main Doctor interface or `doctor mcp` for package management and settings.
 

@@ -1,7 +1,7 @@
 name: doctor_desktop
 description: Графический клиент Doctor для Linux, Windows и macOS.
 publish_to: none
-version: 0.1.0-dev
+version: 1.2.0
 environment:
   sdk: ^3.14.0
 dependencies:
