@@ -2,6 +2,8 @@
   "id": "ru",
   "name": "Русский",
   "messages": {
+    "cache.dev": "Кеши сборки старше 30 дней",
+    "cache.shaders": "Кеши шейдеров старше 30 дней",
     "background.on": "Включено",
     "background.off": "Выключено",
     "help.service": "  doctor service                  Локальный интерфейс для GUI",

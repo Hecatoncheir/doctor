@@ -73,7 +73,7 @@ func manifestPath(hash [32]byte) string {
 	if err != nil {
 		return ""
 	}
-	return filepath.Join(root, "doctor", "manifests", fmt.Sprintf("v%d", p.API), fmt.Sprintf("%x.json", hash))
+	return filepath.Join(root, "doctor", "manifests", fmt.Sprintf("v%d-workstation1", p.API), fmt.Sprintf("%x.json", hash))
 }
 
 func readManifest(path string, m *p.Manifest) bool {

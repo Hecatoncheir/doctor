@@ -1,6 +1,7 @@
 package host
 
 import (
+	p "github.com/Hecatoncheir/doctor/sdk/protocol"
 	"strings"
 	"testing"
 )
@@ -29,5 +30,16 @@ func TestEmptyLaunchd(t *testing.T) {
 	failed, err := launchFailures("PID\tStatus\tLabel\n-\t0\tservice\n")
 	if err != nil || failed == nil || len(failed) > 0 {
 		t.Fatal("при отсутствии ошибок нужно передавать массив", err)
+	}
+}
+
+func TestWorkstationPermissions(t *testing.T) {
+	for _, key := range []string{"ai.duplicates", "ai.models", "dev.caches", "gaming.shaders", "ai.ollama"} {
+		if ValidateSource(p.Manifest{ID: "test.bad"}, key) == nil {
+			t.Fatal(key)
+		}
+		if err := ValidateSource(p.Manifest{ID: "test.good", Execution: &p.Execution{Cost: "heavy", Network: true}}, key); err != nil {
+			t.Fatal(err)
+		}
 	}
 }

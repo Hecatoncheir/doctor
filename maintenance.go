@@ -114,6 +114,10 @@ func maintenanceUI(ctx context.Context, a *app.App) error {
 		inspectIndex = len(labels)
 		labels = append(labels, t("maintenance.inspect"))
 	}
+	if a.System.OS == "linux" {
+		targets = append(targets, "dev", "shaders")
+		labels = append(labels, t("cache.dev"), t("cache.shaders"))
+	}
 	extra := configOptions(a)
 	extraStart := len(labels)
 	for _, r := range extra {
@@ -170,13 +174,14 @@ func maintenanceUI(ctx context.Context, a *app.App) error {
 	if err != nil {
 		return err
 	}
-	if r.Target == "orphans" && len(p.Details) > 0 {
+	if (r.Target == "orphans" || r.Target == "dev" || r.Target == "shaders") && len(p.Details) > 0 {
 		ids, err := ui.Choose(a.Style, t("maintenance.select"), nil, options(p.DisplayDetails()...), true)
 		if err != nil || len(ids) == 0 {
 			return err
 		}
 		for _, id := range ids {
-			r.Names = append(r.Names, p.Details[id])
+			name, _, _ := strings.Cut(p.Details[id], " · ")
+			r.Names = append(r.Names, name)
 		}
 		p, err = prepare(ctx, a, r)
 		if err != nil {

@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Hecatoncheir/doctor/internal/workstation"
 	p "github.com/Hecatoncheir/doctor/sdk/protocol"
 )
 
@@ -56,6 +57,9 @@ func (s System) Applies(m p.Manifest) bool {
 }
 
 func Known(name string) bool {
+	if workstation.Known(name) {
+		return true
+	}
 	switch name {
 	case "security.secureboot", "security.tpm", "security.firewall", "security.autoupdates", "security.encryption", "security.lsm", "security.audit", "security.certificates", "security.backups":
 		return true
@@ -103,12 +107,12 @@ func ValidateSource(m p.Manifest, name string) error {
 		return fmt.Errorf("%s запрашивает неизвестный источник %q", m.ID, name)
 	}
 	switch name {
-	case "security.audit", "arch.aur", "arch.updates", "arch.mirrors", "network.dns", "network.internet", "network.latency":
+	case "ai.ollama", "security.audit", "arch.aur", "arch.updates", "arch.mirrors", "network.dns", "network.internet", "network.latency":
 		if m.Execution == nil || !m.Execution.Network {
 			return fmt.Errorf("%s требует разрешения сети", name)
 		}
 	}
-	if (name == "storage.large" || name == "arch.integrity" || name == "arch.rebuild") && (m.Execution == nil || m.Execution.Cost != "heavy") {
+	if (workstation.Heavy(name) || name == "storage.large" || name == "arch.integrity" || name == "arch.rebuild") && (m.Execution == nil || m.Execution.Cost != "heavy") {
 		return fmt.Errorf("%s требует явного запуска heavy", name)
 	}
 	return nil
@@ -142,6 +146,9 @@ func (s *Sample) read(ctx context.Context, name string) (any, error) {
 	}
 	if s.OS != "linux" {
 		return platformFact(ctx, s.OS, name)
+	}
+	if workstation.Known(name) {
+		return workstation.Read(ctx, name)
 	}
 	if strings.HasPrefix(name, "security.") {
 		return security(ctx, name)

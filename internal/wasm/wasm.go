@@ -68,7 +68,7 @@ func (e *Engine) call(ctx context.Context, code wazero.CompiledModule, entry, op
 	if entry == "index" {
 		out.limit = 1 << 20
 	}
-	cfg := wazero.NewModuleConfig().WithName("").WithArgs(entry, op).WithStdin(bytes.NewReader(data)).WithStdout(&out)
+	cfg := wazero.NewModuleConfig().WithName("").WithEnv("DOCTOR_CAPABILITIES", "workstation-v1").WithArgs(entry, op).WithStdin(bytes.NewReader(data)).WithStdout(&out)
 	instance, err := e.InstantiateModule(ctx, code, cfg)
 	if instance != nil {
 		defer instance.Close(ctx)

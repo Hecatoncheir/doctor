@@ -2,6 +2,8 @@
   "id": "en",
   "name": "English",
   "messages": {
+    "cache.dev": "Build caches older than 30 days",
+    "cache.shaders": "Shader caches older than 30 days",
     "background.on": "Enabled",
     "background.off": "Disabled",
     "help.service": "  doctor service                  Local GUI interface",

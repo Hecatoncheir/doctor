@@ -176,18 +176,18 @@
 
 Хост предоставляет разрешённые источники данных. Словари и правила диагностики поставляются в отдельных WASM. Изменения выполняются только по подтверждённому плану Doctor.
 
-- [ ] [doctor-checks#1](https://github.com/Hecatoncheir/doctor-checks/issues/1) **Набор проверок окружения разработчика**
-  - [ ] Git и Git LFS, Go (GOROOT, GOPATH и кеши), Node.js (npm, pnpm, yarn), Python (pip, venv, pyenv, uv), Rust (rustup, Cargo).
-  - [ ] Docker и Podman — состояние, контейнеры, образы, тома и кеши сборки. Android SDK, NDK, ADB, эмуляторы, Flutter, JDK, Gradle, Maven, GCC, Clang, CMake и Ninja.
-  - [ ] Сводный объём и выборочная очистка кешей через план Doctor с подтверждением. Сохранить проекты и пользовательские данные.
-- [ ] [doctor-checks#2](https://github.com/Hecatoncheir/doctor-checks/issues/2) **Набор проверок игрового окружения**
-  - [ ] Steam и библиотеки игр, установленные и неиспользуемые Proton, Wine и префиксы, DXVK, VKD3D, Vulkan 32/64 бит.
-  - [ ] GameMode, MangoHud, Gamescope, контроллеры, Lutris, Heroic и объём кешей шейдеров.
-  - [ ] Для очистки предусмотреть предварительный просмотр и защиту сохранений и пользовательских данных.
-- [ ] [doctor-checks#3](https://github.com/Hecatoncheir/doctor-checks/issues/3) **Набор проверок локальных моделей и вычислений на GPU**
-  - [ ] CUDA и совместимость драйвера, ROCm, доступность вычислений на GPU.
-  - [ ] Ollama, установленные и загруженные модели, потребление VRAM, доступность локальных серверов.
-  - [ ] Кеши Hugging Face и PyTorch, объём моделей и поиск дубликатов по запросу. Учитывать жёсткие ссылки и не удалять данные при диагностике.
+- [x] [doctor-checks#1](https://github.com/Hecatoncheir/doctor-checks/issues/1) **Набор проверок окружения разработчика**
+  - [x] Git и Git LFS, Go (GOROOT, GOPATH и кеши), Node.js (npm, pnpm, yarn), Python (pip, venv, pyenv, uv), Rust (rustup, Cargo).
+  - [x] Docker и Podman — состояние, контейнеры, образы, тома и кеши сборки. Android SDK, NDK, ADB, эмуляторы, Flutter, JDK, Gradle, Maven, GCC, Clang, CMake и Ninja.
+  - [x] Сводный объём и выборочная очистка кешей через план Doctor с подтверждением. Сохранить проекты и пользовательские данные.
+- [x] [doctor-checks#2](https://github.com/Hecatoncheir/doctor-checks/issues/2) **Набор проверок игрового окружения**
+  - [x] Steam и библиотеки игр, установленные и неиспользуемые Proton, Wine и префиксы, DXVK, VKD3D, Vulkan 32/64 бит.
+  - [x] GameMode, MangoHud, Gamescope, контроллеры, Lutris, Heroic и объём кешей шейдеров.
+  - [x] Для очистки предусмотреть предварительный просмотр и защиту сохранений и пользовательских данных.
+- [x] [doctor-checks#3](https://github.com/Hecatoncheir/doctor-checks/issues/3) **Набор проверок локальных моделей и вычислений на GPU**
+  - [x] CUDA и совместимость драйвера, ROCm, доступность вычислений на GPU.
+  - [x] Ollama, установленные и загруженные модели, потребление VRAM, доступность локальных серверов.
+  - [x] Кеши Hugging Face и PyTorch, объём моделей и поиск дубликатов по запросу. Учитывать жёсткие ссылки и не удалять данные при диагностике.
 ## M6 · 0.4. Объяснения и история
 
 - [x] [#38](https://github.com/Hecatoncheir/doctor/issues/38) **Диагностика по симптомам**
@@ -218,9 +218,9 @@
 
 ## M8 · Переносимость
 
-- [ ] [#45](https://github.com/Hecatoncheir/doctor/issues/45) Добавить поставщики фактов и менеджеры пакетов для Debian, Fedora, Windows и macOS. Проверить одинаковые WASM на реальных ОС, включая ARM64.
-- [ ] [#46](https://github.com/Hecatoncheir/doctor/issues/46) Проверить пользователей без прав администратора, пути с пробелами и кириллицей, системные тома, разные локали и хранение настроек.
-- [ ] [#47](https://github.com/Hecatoncheir/doctor/issues/47) Для Windows реализовать адаптеры SCM, журнала событий и winget, для macOS — launchd, Unified Logging и Homebrew.
+- [x] [#45](https://github.com/Hecatoncheir/doctor/issues/45) Добавить поставщики фактов и менеджеры пакетов для Debian, Fedora, Windows и macOS. Проверить одинаковые WASM на реальных ОС, включая ARM64.
+- [x] [#46](https://github.com/Hecatoncheir/doctor/issues/46) Проверить пользователей без прав администратора, пути с пробелами и кириллицей, системные тома, разные локали и хранение настроек.
+- [x] [#47](https://github.com/Hecatoncheir/doctor/issues/47) Для Windows реализовать адаптеры SCM, журнала событий и winget, для macOS — launchd, Unified Logging и Homebrew.
 
 ## M9 · Дополнительные интерфейсы
 
