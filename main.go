@@ -19,7 +19,7 @@ import (
 
 func printHelp() {
 	t := baseApp().Style.Text
-	for _, key := range []string{"title", "", "tui", "settings", "monitor", "profiles", "list", "check", "diagnose", "explain", "all", "storage", "recommendations", "install", "git", "official", "", "track", "rollback", "inspect", "version", "mcp", "updates", "update", "self", "clean", "dry", "", "directory"} {
+	for _, key := range []string{"title", "", "tui", "settings", "monitor", "profiles", "list", "check", "diagnose", "explain", "history", "all", "storage", "recommendations", "install", "git", "official", "", "track", "rollback", "inspect", "version", "mcp", "updates", "update", "self", "clean", "dry", "", "directory"} {
 		if key == "" {
 			fmt.Println()
 			continue
@@ -112,6 +112,8 @@ func run(ctx context.Context, args []string) (int, error) {
 		}
 	}
 	switch args[0] {
+	case "history", "snapshot", "diff", "export":
+		return 0, historyCLI(ctx, args, asJSON)
 	case "track":
 		if len(args) != 3 {
 			return 2, fmt.Errorf("укажите URL и ID")

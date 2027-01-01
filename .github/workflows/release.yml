@@ -27,6 +27,8 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: '1.26.x'
+      - name: Подготовить SQLite для тестов истории
+        run: command -v sqlite3 || (sudo apt-get update -qq && sudo apt-get install -y sqlite3)
       - name: Проверить Doctor и SDK
         run: make -j2 test vet
       - name: Собрать обе версии для трёх ОС

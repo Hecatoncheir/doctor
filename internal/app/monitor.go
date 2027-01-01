@@ -69,7 +69,7 @@ func (s *Schedule) refresh(ctx context.Context, now time.Time, manual bool, targ
 			notify(r)
 		}
 	}
-	r := s.app.run(ctx, "", runOptions{target: target, cached: cached, history: &s.history, notify: progress})
+	r := s.app.run(ctx, "", runOptions{monitor: true, target: target, cached: cached, history: &s.history, notify: progress})
 	if ctx.Err() != nil {
 		return s.last, false
 	}

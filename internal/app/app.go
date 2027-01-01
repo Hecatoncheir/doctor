@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"github.com/Hecatoncheir/doctor/internal/catalog"
+	"github.com/Hecatoncheir/doctor/internal/history"
 	"github.com/Hecatoncheir/doctor/internal/host"
 	"github.com/Hecatoncheir/doctor/internal/packages"
 	"github.com/Hecatoncheir/doctor/internal/presentation"
@@ -15,6 +16,7 @@ import (
 )
 
 type Settings struct {
+	History  history.Policy  `json:"history,omitzero"`
 	Startup  string          `json:"startup,omitempty"`
 	Auto     []string        `json:"auto,omitempty"`
 	Profiles []string        `json:"profiles,omitempty"`

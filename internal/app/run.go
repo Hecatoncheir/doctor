@@ -7,6 +7,7 @@ import (
 	"sync"
 
 	"github.com/Hecatoncheir/doctor/internal/catalog"
+	"github.com/Hecatoncheir/doctor/internal/history"
 	"github.com/Hecatoncheir/doctor/internal/host"
 	p "github.com/Hecatoncheir/doctor/sdk/protocol"
 )
@@ -19,6 +20,7 @@ const (
 )
 
 type runOptions struct {
+	monitor    bool
 	dependency string
 	target     string
 	cached     map[string]p.Result
@@ -64,7 +66,7 @@ func (a *App) MissingTools() []p.Tool {
 }
 
 func (a *App) Stream(ctx context.Context, notify func(Report)) Report {
-	return a.run(ctx, "", runOptions{notify: notify})
+	return a.run(ctx, "", runOptions{notify: notify, monitor: true})
 }
 
 // Dashboard принимает точные ID до закрытия экрана.
@@ -96,6 +98,19 @@ func (a *App) run(ctx context.Context, filter string, opt runOptions) Report {
 	}
 	b.report.collectTools(a.System.Distro)
 	b.execute(ctx, a.System, opt)
+	if a.Settings.History.Enabled && opt.requests == nil {
+		if opt.monitor {
+			var fresh []Item
+			for _, item := range b.report.Results {
+				if _, cached := opt.cached[item.ID]; !cached {
+					fresh = append(fresh, item)
+				}
+			}
+			b.record(ctx, history.Sample, fresh)
+		} else {
+			b.record(ctx, history.Report, b.report.Results)
+		}
+	}
 	if err := ctx.Err(); err != nil && opt.requests == nil {
 		b.report.Errors = append(b.report.Errors, err.Error())
 		b.report.Results = slices.DeleteFunc(b.report.Results, func(i Item) bool { return i.Status == Waiting })
@@ -186,6 +201,7 @@ func (b *batch) execute(ctx context.Context, system host.System, opt runOptions)
 	defer wg.Wait()
 	active := 0
 	requests := opt.requests
+	var completed []Item
 	b.publish(opt.notify)
 	for ctx.Err() == nil && (active > 0 || len(b.tasks) > 0 || requests != nil) {
 		for active < parallelism && len(b.tasks) > 0 && ctx.Err() == nil {
@@ -212,6 +228,13 @@ func (b *batch) execute(ctx context.Context, system host.System, opt runOptions)
 		case done := <-finished:
 			active--
 			b.report.Results[done.index].Result = done.result
+			if opt.requests != nil && b.app != nil && b.app.Settings.History.Enabled {
+				completed = append(completed, b.report.Results[done.index])
+				if active == 0 && len(b.tasks) == 0 {
+					b.record(ctx, history.Report, completed)
+					completed = nil
+				}
+			}
 		}
 		b.publish(opt.notify)
 	}

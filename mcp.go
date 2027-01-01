@@ -105,6 +105,11 @@ type codeQuery struct {
 func newServer() *mcp.Server {
 	srv := mcp.NewServer(&mcp.Implementation{Name: "doctor", Version: version}, nil)
 	state := new(pending)
+	mcp.AddTool(srv, &mcp.Tool{Name: "doctor_history", Description: "Показать историю, часовые средние, сравнить или экспортировать снимки без записи."}, func(ctx context.Context, _ *mcp.CallToolRequest, q historyQuery) (*mcp.CallToolResult, any, error) {
+		a := baseApp()
+		out, err := readHistory(ctx, a, q)
+		return nil, out, err
+	})
 	mcp.AddTool(srv, &mcp.Tool{Name: "doctor_list", Description: "Показать версию Doctor, настройки, доступные модули и их зависимости."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, any, error) {
 			a, err := openApp(ctx)

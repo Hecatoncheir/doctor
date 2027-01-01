@@ -22,15 +22,17 @@ var version = "dev"
 type plan = maintenance.Plan
 
 type request struct {
-	Action string   `json:"action" jsonschema:"inspect, update, rollback, clean, install, track или settings"`
-	Target string   `json:"target" jsonschema:"inspect: точный ID проверки SMBIOS. rollback: modules и один ID в names. update: self, modules, system, managers, flatpak, flatpak-system. clean: summary (только оценка), cache, yay, orphans, flatpak, flatpak-system. install: имя зависимости, URL Git или official с профилем в names. track: URL Git и один ID в names. settings: recommended, all, custom, theme, language, profiles, overrides, network, startup"`
-	Names  []string `json:"names,omitempty" jsonschema:"Для startup режим quick, all, manual или custom с последующими ID проверок. Для profiles список ID, для overrides +ID или -ID, для network on или off. Имена для clean orphans, ID проверок для settings custom или один ID для update modules, settings theme или settings language"`
+	Action string   `json:"action" jsonschema:"snapshot, inspect, update, rollback, clean, install, track или settings"`
+	Target string   `json:"target" jsonschema:"snapshot: фильтр проверок или пустая строка. clean или settings: history. inspect: точный ID проверки SMBIOS. rollback: modules и один ID в names. update: self, modules, system, managers, flatpak, flatpak-system. clean: summary (только оценка), cache, yay, orphans, flatpak, flatpak-system. install: имя зависимости, URL Git или official с профилем в names. track: URL Git и один ID в names. settings: recommended, all, custom, theme, language, profiles, overrides, network, startup"`
+	Names  []string `json:"names,omitempty" jsonschema:"Для settings history: on/off, необязательно часы замеров, дни средних, дни отчётов и МиБ. Для clean history без ID только автоматические записи, с ID только указанные ручные. Для startup режим quick, all, manual или custom с последующими ID проверок. Для profiles список ID, для overrides +ID или -ID, для network on или off. Имена для clean orphans, ID проверок для settings custom или один ID для update modules, settings theme или settings language"`
 }
 
 func prepare(ctx context.Context, a *app.App, r request) (plan, error) {
 	system := maintenance.New(a.Manager)
 	system.Style = a.Style
 	switch r.Action {
+	case "snapshot":
+		return snapshotPlan(a, r)
 	case "inspect":
 		return inspectPlan(a, r)
 	case "update":
@@ -55,6 +57,9 @@ func prepare(ctx context.Context, a *app.App, r request) (plan, error) {
 		}
 		return plan{Title: a.Style.Text("maintenance.rollback"), Details: []string{u.Description()}, Apply: func(context.Context) error { return u.Apply(a.Directory) }}, nil
 	case "clean":
+		if r.Target == "history" {
+			return historyClean(ctx, a, r.Names)
+		}
 		return system.Clean(ctx, r.Target, r.Names)
 	case "install":
 		if r.Target == "official" {
@@ -70,6 +75,9 @@ func prepare(ctx context.Context, a *app.App, r request) (plan, error) {
 	case "track":
 		return trackPlan(ctx, a, r.Target, r.Names)
 	case "settings":
+		if r.Target == "history" {
+			return historySettings(a, r.Names)
+		}
 		return settingsPlan(a, r)
 	}
 	return plan{}, fmt.Errorf("неизвестное действие %q", r.Action)
@@ -174,6 +182,8 @@ func dependencyPlan(ctx context.Context, a *app.App, name string) (plan, error) 
 
 func dependency(a *app.App, name string) (p.Tool, error) {
 	switch name {
+	case "sqlite3":
+		return p.Tool{Binary: name, Packages: map[string]string{"arch": "sqlite", "fedora": "sqlite"}}, nil
 	case "git", "fakeroot":
 		return p.Tool{Binary: name}, nil
 	case "paccache", "checkupdates", "pacman-contrib":

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -125,6 +126,33 @@ func TestMCP(t *testing.T) {
 		details := rows[0].(map[string]any)["details"].([]any)
 		if !strings.Contains(details[len(details)-1].(string), "~/one/two/three") {
 			t.Fatal(details)
+		}
+	}
+
+	if _, err := exec.LookPath("sqlite3"); err == nil {
+		apply := func(action, target string, names ...string) {
+			if names == nil {
+				names = []string{}
+			}
+			plan := call("doctor_plan", map[string]any{"action": action, "target": target, "names": names})
+			call("doctor_apply", map[string]any{"token": plan["token"], "confirm": true})
+		}
+		apply("settings", "history", "on", "24", "30", "90", "1")
+		call("doctor_check", map[string]any{"target": "system.memory"})
+		apply("snapshot", "system.memory")
+		h := call("doctor_history", nil)
+		if len(h["list"].([]any)) != 2 {
+			t.Fatal(h)
+		}
+		call("doctor_history", map[string]any{"view": "diff", "id": 1, "other": 2})
+		h = call("doctor_history", map[string]any{"view": "html", "id": 2})
+		if !strings.Contains(h["document"].(string), "system.memory") {
+			t.Fatal(h)
+		}
+		apply("clean", "history")
+		h = call("doctor_history", nil)
+		if len(h["list"].([]any)) != 1 {
+			t.Fatal(h)
 		}
 	}
 }
