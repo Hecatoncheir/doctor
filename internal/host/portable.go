@@ -1,10 +1,12 @@
 package host
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -96,11 +98,7 @@ func macFact(ctx context.Context, key string) (any, error) {
 		}
 		return launchFailures(string(out))
 	case "system.journal":
-		out, err := platformOutput(ctx, "/usr/bin/log", "show", "--last", "2m", "--style", "ndjson", "--predicate", `messageType == error OR messageType == fault`)
-		if err != nil {
-			return nil, err
-		}
-		return macLog(string(out))
+		return unifiedLog(ctx)
 	}
 	return nil, errors.New("нет источника macOS")
 }
@@ -147,9 +145,30 @@ func launchFailures(data string) ([]string, error) {
 	return names, nil
 }
 
-func macLog(data string) ([]facts.EventGroup, error) {
+func unifiedLog(ctx context.Context) ([]facts.EventGroup, error) {
+	ctx, cancel := context.WithTimeout(ctx, 35*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "/usr/bin/log", "show", "--last", "2m", "--style", "ndjson", "--predicate", `messageType == error OR messageType == fault`)
+	out, err := cmd.StdoutPipe()
+	if err != nil {
+		return nil, err
+	}
+	if err = cmd.Start(); err != nil {
+		return nil, err
+	}
+	groups, parseErr := macLog(out)
+	if parseErr != nil {
+		cancel()
+	}
+	return groups, errors.Join(parseErr, cmd.Wait())
+}
+
+func macLog(data io.Reader) ([]facts.EventGroup, error) {
 	groups := eventGroups{"system.journal": {}}
-	for line := range strings.Lines(data) {
+	scanner := bufio.NewScanner(data)
+	scanner.Buffer(make([]byte, 64<<10), 4<<20)
+	for scanner.Scan() {
+		line := scanner.Text()
 		if strings.TrimSpace(line) == "" {
 			continue
 		}
@@ -166,5 +185,5 @@ func macLog(data string) ([]facts.EventGroup, error) {
 		}
 		groups.record("system.journal", entry.MessageType, stamp.UTC().Format(time.RFC3339))
 	}
-	return groups["system.journal"], nil
+	return groups["system.journal"], scanner.Err()
 }

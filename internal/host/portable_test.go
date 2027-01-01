@@ -1,6 +1,9 @@
 package host
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestMacSources(t *testing.T) {
 	m, err := macMemory("1073741824\n", "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free: 12.\nPages inactive: 4.\nPages speculative: 3.\n")
@@ -14,9 +17,9 @@ func TestMacSources(t *testing.T) {
 	if err != nil || len(failed) != 1 || failed[0] != "b" {
 		t.Fatal(failed, err)
 	}
-	out, err := macLog(`{"timestamp":"2026-07-14 08:02:01.123456+0200","messageType":"Error","eventMessage":"private"}
+	out, err := macLog(strings.NewReader(`{"timestamp":"2026-07-14 08:02:01.123456+0200","messageType":"Error","eventMessage":"private"}
 {"timestamp":"2026-07-14 08:01:01.123456+0200","messageType":"Error"}
-{"finished":true}`)
+{"finished":true}`))
 	if err != nil || len(out) != 1 || out[0].Count != 2 || out[0].First != "2026-07-14T06:01:01Z" {
 		t.Fatal(out, err)
 	}
