@@ -45,3 +45,35 @@ func TestThermalContinuity(t *testing.T) {
 		t.Fatal(s)
 	}
 }
+
+func TestThermalChannels(t *testing.T) {
+	var history ThermalHistory
+	disk, err := os.Stat(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := time.Now()
+	read := func(sec int, busy *uint64) []facts.Temperature {
+		sensors := make([]facts.Temperature, 2)
+		for i, label := range []string{"Composite", "Sensor 2"} {
+			sensors[i].Chip = "nvme-pci-0100"
+			sensors[i].Label = label
+			sensors[i].Celsius = float64(45 + i*40 + sec)
+		}
+		history.observe(sensors, start.Add(time.Duration(sec)*time.Second), thermalLoad{disks: map[string]diskLoad{"nvme-pci-0100": {disk, busy}}})
+		return sensors
+	}
+	read(0, new(uint64(0)))
+	read(3, new(uint64(2400)))
+	v := read(6, nil)
+	for i, sensor := range v {
+		series := sensor.Series
+		if series.DiskBusy != nil || len(series.Previous) != 2 {
+			t.Fatal(series)
+		}
+		p := series.Previous[0]
+		if p.Celsius != float64(48+i*40) || p.DiskBusy == nil || *p.DiskBusy != 80 {
+			t.Fatal(p)
+		}
+	}
+}

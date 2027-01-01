@@ -152,3 +152,25 @@ func TestGamepadAndFlipClassification(t *testing.T) {
 		}
 	}
 }
+
+func TestCriticalWait(t *testing.T) {
+	if v := criticalWait("graphical.target @22s\n   └─NetworkManager-wait-online.service @1s +21s\n"); v == nil || !*v {
+		t.Fatal(v)
+	}
+	if v := criticalWait("graphical.target @2s\n└─other-NetworkManager-wait-online.service"); v == nil || *v {
+		t.Fatal(v)
+	}
+	if criticalWait("Failed to connect") != nil {
+		t.Fatal("неполное дерево")
+	}
+}
+
+func TestShortWaitOutsideTopTen(t *testing.T) {
+	units, err := parseBlame(strings.Repeat("3s other.service\n", 12) + "10ms NetworkManager-wait-online.service\n")
+	if err != nil || len(units) != 11 || units[10].Seconds != .01 {
+		t.Fatal(units, err)
+	}
+	if v := criticalWait("graphical.target @22s\n   \x60-NetworkManager-wait-online.service @1s +21s\n"); v == nil || !*v {
+		t.Fatal(v)
+	}
+}

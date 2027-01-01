@@ -90,7 +90,21 @@ func startupUnits(ctx context.Context) ([]facts.StartupUnit, error) {
 	if err != nil {
 		return nil, fmt.Errorf("systemd-analyze: %w", err)
 	}
-	return parseBlame(string(raw))
+	units, err := parseBlame(string(raw))
+	if err != nil {
+		return nil, err
+	}
+	for i, u := range units {
+		if u.Name != "NetworkManager-wait-online.service" {
+			continue
+		}
+		chain := exec.CommandContext(ctx, "systemd-analyze", "critical-chain", "--no-pager")
+		chain.Env = cmd.Env
+		if data, e := chain.Output(); e == nil {
+			units[i].Critical = criticalWait(string(data))
+		}
+	}
+	return units, nil
 }
 
 func parseBlame(raw string) ([]facts.StartupUnit, error) {
@@ -100,13 +114,16 @@ func parseBlame(raw string) ([]facts.StartupUnit, error) {
 		if len(f) < 2 || !strings.HasSuffix(f[len(f)-1], ".service") {
 			continue
 		}
+		if len(out) >= 10 && f[len(f)-1] != "NetworkManager-wait-online.service" {
+			continue
+		}
 		duration := strings.NewReplacer("min", "m", "us", "µs").Replace(strings.Join(f[:len(f)-1], ""))
 		d, err := time.ParseDuration(duration)
 		if err != nil || d < 0 {
 			return nil, fmt.Errorf("systemd-analyze: неверная длительность")
 		}
 		out = append(out, facts.StartupUnit{Name: f[len(f)-1], Seconds: d.Seconds()})
-		if len(out) == 10 {
+		if len(out) > 10 {
 			break
 		}
 	}
@@ -114,4 +131,25 @@ func parseBlame(raw string) ([]facts.StartupUnit, error) {
 		return nil, fmt.Errorf("systemd-analyze: нет времени запуска служб")
 	}
 	return out, nil
+}
+
+// Учитываем только имена узлов в дереве, без поясняющего текста systemd.
+func criticalWait(raw string) *bool {
+	found := false
+	for line := range strings.Lines(raw) {
+		fields := strings.Fields(strings.TrimLeft(line, " \t│├─└┬|\x60+-"))
+		if len(fields) == 0 {
+			continue
+		}
+		if fields[0] == "NetworkManager-wait-online.service" {
+			return new(true)
+		}
+		if strings.HasSuffix(fields[0], ".target") || strings.HasSuffix(fields[0], ".service") {
+			found = true
+		}
+	}
+	if !found {
+		return nil
+	}
+	return new(false)
 }

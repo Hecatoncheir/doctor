@@ -47,6 +47,7 @@ type Boot struct {
 }
 
 type StartupUnit struct {
-	Name    string  `json:"name"`
-	Seconds float64 `json:"seconds"`
+	Critical *bool   `json:"critical_chain,omitempty"`
+	Name     string  `json:"name"`
+	Seconds  float64 `json:"seconds"`
 }

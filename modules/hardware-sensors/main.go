@@ -23,6 +23,9 @@ func main() {
 			"cooled":       "below threshold again",
 			"cpu":          "CPU usage",
 			"io":           "disk busy",
+			"trend":        "{0} °C over {1} s",
+			"cooling":      "cooling after disk activity decreased",
+			"low.busy":     "above threshold with disk busy at most 10% for 30 s",
 			"unknown":      "threshold unavailable",
 			"tool.sensors": "Read temperature sensors",
 			"empty":        "No temperature readings",
@@ -34,7 +37,7 @@ func main() {
 		Run:       check,
 		ID:        "hardware.sensors",
 		Name:      "Датчики температуры",
-		Version:   "1.6.0",
+		Version:   "1.7.0",
 		Platforms: []string{"linux"},
 		Requires:  []string{"hardware.sensors"},
 		Tools: []sdk.Tool{{
@@ -119,6 +122,9 @@ func assess(in sdk.Input, t facts.Temperature) sdk.Result {
 		line += " · " + in.Text("unknown", "порог неизвестен")
 	}
 	line += loadText(in, t.Series)
+	if strings.HasPrefix(t.Chip, "nvme-") {
+		line += diskTrend(in, t, limit)
+	}
 	if t.Alarm {
 		line += " · " + in.Text("alarm", "аппаратная тревога")
 	}
@@ -209,4 +215,43 @@ func sensorMetrics(i int, t facts.Temperature) []sdk.Metric {
 		add(".critical", *t.Critical)
 	}
 	return values
+}
+
+// Нагрузка точки описывает интервал между этой и предыдущей точкой.
+func diskTrend(in sdk.Input, t facts.Temperature, limit float64) string {
+	s := t.Series
+	if s == nil || len(s.Previous) == 0 {
+		return ""
+	}
+	var last facts.ThermalPoint
+	quiet := true
+	busy := s.DiskBusy
+	var high *facts.ThermalPoint
+	for i, p := range s.Previous {
+		if p.AgeMS <= last.AgeMS || p.AgeMS-last.AgeMS > 7000 {
+			break
+		}
+		if busy == nil || *busy > 10 {
+			quiet = false
+		}
+		last = p
+		if p.DiskBusy != nil && *p.DiskBusy >= 50 && high == nil {
+			high = &s.Previous[i]
+		}
+		if p.AgeMS >= 30000 {
+			break
+		}
+		busy = p.DiskBusy
+	}
+	if last.AgeMS < 1000 {
+		return ""
+	}
+	trend := " · " + in.Text("trend", "{0} °C за {1} с", fmt.Sprintf("%+.1f", t.Celsius-last.Celsius), fmt.Sprint(last.AgeMS/1000))
+	if high != nil && s.DiskBusy != nil && *s.DiskBusy <= 10 && t.Celsius < high.Celsius {
+		trend += " · " + in.Text("cooling", "температура снижается после уменьшения нагрузки")
+	}
+	if quiet && limit > 0 && t.Celsius >= limit && hotDuration(s, limit) >= 30 {
+		trend += " · " + in.Text("low.busy", "превышение при занятости диска не выше 10% за 30 с")
+	}
+	return trend
 }

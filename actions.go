@@ -131,15 +131,22 @@ func buildPlan(ctx context.Context, a *app.App, r request) (plan, error) {
 }
 
 func forecast(style presentation.Style, p plan) plan {
-	if len(p.Files) == 0 {
+	if len(p.Files) == 0 && p.Cleanup == nil {
 		return p
 	}
 	mounts, err := host.LocalMounts()
-	rows, missing := p.Files.Project(mounts)
+	project := p.Files.Project
+	if p.Cleanup != nil {
+		project = p.Files.Summary
+	}
+	rows, missing := project(mounts)
 	p.Forecast = rows
 	p.Files = nil
 	for _, row := range rows {
 		p.Details = append(p.Details, row.Describe(style))
+		if len(row.Next) > 0 {
+			p.Details = append(p.Details, row.Path+" · "+style.Text("cache.next")+" · "+strings.Join(row.Next, " · "))
+		}
 	}
 	if err != nil || missing {
 		p.Details = append(p.Details, style.Text("cache.partial"))

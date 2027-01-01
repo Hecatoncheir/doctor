@@ -190,3 +190,16 @@ func TestLocalService(t *testing.T) {
 		t.Fatal("диагностика недоступна")
 	}
 }
+
+func TestTemperatureDuration(t *testing.T) {
+	for _, q := range []checkQuery{{"hardware.sensors", 3}, {"hardware.sensors", 120}, {"", 0}} {
+		if err := q.validate(); err != nil {
+			t.Fatal(q, err)
+		}
+	}
+	for _, q := range []checkQuery{{"hardware.sensors", 2}, {"hardware.sensors", 121}, {"", -1}, {"all", 30}, {"storage.space", 30}} {
+		if q.validate() == nil {
+			t.Fatal(q)
+		}
+	}
+}

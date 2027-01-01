@@ -22,6 +22,13 @@ func Register(id, name, en string) {
 		Requires: []string{id}, Execution: &sdk.Execution{Cost: "periodic"},
 		Translations: sdk.Translations{"en": words}, Run: func(in sdk.Input) sdk.Result { return evaluate(in, id) },
 	}
+	if id == "system.boot.slow" {
+		check.Version = "1.1.0"
+		words["wait.yes"] = "Network wait is on the reported critical chain"
+		words["wait.no"] = "Network wait is outside the reported critical chain"
+		words["wait.unknown"] = "The critical chain could not be determined"
+		words["wait.advice"] = "Service duration does not measure time saved by disabling it. Inspect dependencies"
+	}
 	if id == "system.restart" {
 		check.Version = "1.1.0"
 	}
@@ -46,6 +53,16 @@ func Register(id, name, en string) {
 		words["nohistory"] = "Previous boot logs unavailable"
 	}
 	if id == "system.journal" {
+		check.Version = "1.1.0"
+		words["recovered"] = "recovered"
+		words["user.recovered"] = "User service started on retry"
+		words["system.recovered"] = "System service started on retry"
+		words["keyring.recovered"] = "Login keyring unlocked after initial failure"
+		words["user.failed"] = "User service start failed"
+		words["system.failed"] = "System service start failed"
+		words["keyring.failed"] = "Login keyring unavailable"
+		words["a2dp.failed"] = "Bluetooth audio connection failed (A2DP)"
+		words["steam.failed"] = "Steam client unavailable at the time of the request"
 		check.Platforms = []string{"linux", "windows", "darwin"}
 		words["windows.events"] = "Errors in up to 5000 recent System events"
 		words["darwin.events"] = "Errors and faults in the last two minutes"
@@ -114,6 +131,14 @@ func eventReport(in sdk.Input, id string, v []facts.EventGroup) sdk.Result {
 		}
 		total += g.Count
 		kind := g.Kind
+		if id == "system.journal" {
+			if label, ok := journalLabels[kind]; ok {
+				if label.recovered {
+					notices += g.Count
+				}
+				kind = in.Text(kind, label.title)
+			}
+		}
 		if id == "system.kernel" && kind == "virt/tdx: unsupported" && g.CPUVendor == "AuthenticAMD" {
 			notices += g.Count
 			kind = in.Text("tdx.amd", "Intel TDX недоступна на AMD (для справки)")
@@ -136,6 +161,12 @@ func eventReport(in sdk.Input, id string, v []facts.EventGroup) sdk.Result {
 		label = in.Text("darwin.events", "Ошибки и сбои за последние две минуты")
 	}
 	r := counted(label, total)
+	if id == "system.journal" && notices > 0 {
+		r.Message += fmt.Sprintf(" · %s %d", in.Text("recovered", "восстановлено"), notices)
+		if notices == total {
+			r.Status = "INFO"
+		}
+	}
 	if id == "system.kernel" && total > 0 {
 		r.Metrics = kernelMetrics(in, v, total-notices)
 		if notices == total {
@@ -255,9 +286,41 @@ func slow(in sdk.Input, id string) sdk.Result {
 		}
 		r.Details = append(r.Details, fmt.Sprintf("%s · %.3f %s", u.Name, u.Seconds, in.Text("sec", "с")))
 	}
+	for _, u := range v {
+		if u.Name == "NetworkManager-wait-online.service" {
+			r.Details = append(r.Details, waitAdvice(in, u)...)
+			break
+		}
+	}
 	r.Message = in.Text("slow", "Дольше всего запускалась служба") + " · " + r.Details[0]
 	if v[0].Seconds >= 30 {
 		r.Status = "WARN"
 	}
 	return r
+}
+
+var journalLabels = map[string]struct {
+	title     string
+	recovered bool
+}{
+	"user.recovered":    {"Пользовательская служба запущена повторно", true},
+	"system.recovered":  {"Системная служба запущена повторно", true},
+	"keyring.recovered": {"Связка ключей разблокирована после начальной ошибки", true},
+	"user.failed":       {"Ошибка запуска пользовательской службы", false},
+	"system.failed":     {"Ошибка запуска системной службы", false},
+	"keyring.failed":    {"Связка ключей недоступна", false},
+	"a2dp.failed":       {"Ошибка подключения звука Bluetooth (A2DP)", false},
+	"steam.failed":      {"Клиент Steam был недоступен в момент запроса", false},
+}
+
+func waitAdvice(in sdk.Input, u facts.StartupUnit) []string {
+	msg := in.Text("wait.unknown", "Критическую цепочку загрузки определить не удалось")
+	if u.Critical != nil {
+		if *u.Critical {
+			msg = in.Text("wait.yes", "Ожидание сети входит в показанную критическую цепочку загрузки")
+		} else {
+			msg = in.Text("wait.no", "Ожидание сети вне показанной критической цепочки загрузки")
+		}
+	}
+	return []string{msg, in.Text("wait.advice", "Длительность запуска службы не равна возможной экономии времени. Проверьте зависимости") + " · systemctl list-dependencies --reverse network-online.target"}
 }

@@ -101,8 +101,16 @@ func terminalCommand(ctx context.Context, interactive bool, program string, args
 	return fmt.Errorf("для диалога менеджера пакетов требуется терминал, kgx или gnome-terminal")
 }
 
-type query struct {
-	Target string `json:"target,omitempty" jsonschema:"Категория, ID, @профиль, all или пустая строка для выбранного набора"`
+type checkQuery struct {
+	Target   string `json:"target,omitempty" jsonschema:"Категория, ID, @профиль, all или пустая строка для выбранного набора"`
+	Duration int    `json:"duration_seconds,omitempty" jsonschema:"Для hardware.sensors наблюдать от 3 до 120 секунд. По умолчанию разовая проверка без наблюдения"`
+}
+
+func (q checkQuery) validate() error {
+	if q.Duration != 0 && (q.Target != "hardware.sensors" || q.Duration < 3 || q.Duration > 120) {
+		return fmt.Errorf("duration_seconds доступен для hardware.sensors в диапазоне от 3 до 120 секунд")
+	}
+	return nil
 }
 
 type symptomQuery struct {
@@ -167,7 +175,10 @@ func serverWithState(changes bool, state *pending) *mcp.Server {
 			return nil, map[string]any{"version": version, "variant": variant, "settings": s, "appearance": preferences(a), "profiles": a.Profiles(), "scenarios": a.Scenarios(), "modules": listRows(a), "errors": a.Errors}, nil
 		})
 	mcp.AddTool(srv, &mcp.Tool{Name: "doctor_check", Description: "Запустить диагностику и получить рекомендации по установке программ."},
-		func(ctx context.Context, _ *mcp.CallToolRequest, q query) (*mcp.CallToolResult, any, error) {
+		func(ctx context.Context, _ *mcp.CallToolRequest, q checkQuery) (*mcp.CallToolResult, any, error) {
+			if err := q.validate(); err != nil {
+				return nil, nil, err
+			}
 			a, err := openApp(ctx)
 			if err != nil {
 				return nil, nil, err
@@ -176,7 +187,17 @@ func serverWithState(changes bool, state *pending) *mcp.Server {
 			if !changes {
 				a.Settings.History.Enabled = false
 			}
-			report := a.RunWithProgress(ctx, q.Target, progress(ctx, q.Target, a.Style.Text("desktop.checkError")))
+			notify := progress(ctx, q.Target, a.Style.Text("desktop.checkError"))
+			if q.Duration != 0 {
+				result, err := a.ObserveTemperature(ctx, time.Duration(q.Duration)*time.Second, notify)
+				if err != nil {
+					return nil, nil, err
+				}
+				observeErrors(ctx, result.Errors)
+				observeCount(ctx, result.Samples)
+				return nil, result, nil
+			}
+			report := a.RunWithProgress(ctx, q.Target, notify)
 			observeErrors(ctx, report.Errors)
 			return nil, report, nil
 		})

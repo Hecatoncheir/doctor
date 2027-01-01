@@ -4,8 +4,9 @@ package facts
 import p "github.com/Hecatoncheir/doctor/sdk/protocol"
 
 type ThermalPoint struct {
-	AgeMS   int64   `json:"age_ms"`
-	Celsius float64 `json:"celsius"`
+	DiskBusy *float64 `json:"disk_busy,omitempty"`
+	AgeMS    int64    `json:"age_ms"`
+	Celsius  float64  `json:"celsius"`
 }
 
 type ThermalSeries struct {

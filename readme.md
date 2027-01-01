@@ -42,7 +42,7 @@
 
 Doctor написан на Go. Каждая проверка работает как отдельный модуль WebAssembly. Скопируйте файл `.wasm` в `checks/`, и при следующем запуске Doctor найдёт его автоматически.
 
-[Архитектура и протокол WASI](architecture.md) · [План разработки](todo.md) · [Результаты испытаний](docs/m10-verification.md)
+[Архитектура и протокол WASI](architecture.md) · [План разработки](todo.md) · [Результаты испытаний](docs/m10-verification.md) · [M13 · `main`](docs/m13-verification.md)
 
 <details>
 <summary>Что изменилось в v1.3.0 и на каком оборудовании ещё нужны испытания</summary>

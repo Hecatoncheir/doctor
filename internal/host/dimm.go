@@ -2,6 +2,7 @@ package host
 
 import (
 	"encoding/binary"
+	"errors"
 	"os"
 	"path/filepath"
 
@@ -10,24 +11,33 @@ import (
 
 // Только числовая часть SMBIOS Type 17, без строк производителя и серийных номеров.
 func dimms(root string) ([]p.DIMM, error) {
-	files, err := filepath.Glob(filepath.Join(root, "17-*/raw"))
+	entries, err := os.ReadDir(root)
 	if err != nil {
 		return nil, err
 	}
 	out := []p.DIMM{}
-	for _, file := range files {
+	found := false
+	for _, entry := range entries {
+		if !slotName.MatchString(entry.Name()) {
+			continue
+		}
+		found = true
+		file := filepath.Join(root, entry.Name(), "raw")
 		data, err := os.ReadFile(file)
 		if os.IsPermission(err) {
-			return []p.DIMM{}, nil
+			return nil, os.ErrPermission
 		}
 		if err != nil {
 			return nil, err
 		}
 		d, ok := parseDIMM(data)
 		if ok {
-			d.Slot = filepath.Base(filepath.Dir(file))
+			d.Slot = entry.Name()
 			out = append(out, d)
 		}
+	}
+	if !found && len(entries) > 0 {
+		return nil, errors.ErrUnsupported
 	}
 	return out, nil
 }

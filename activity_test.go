@@ -10,29 +10,33 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
+func activitySession(t *testing.T, emit func(*pb.Event)) *mcp.ClientSession {
+	t.Helper()
+	ctx := t.Context()
+	s := newServer()
+	s.AddReceivingMiddleware(observe(emit))
+	a, b := mcp.NewInMemoryTransports()
+	host, err := s.Connect(ctx, a, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { host.Close() })
+	client, err := mcp.NewClient(&mcp.Implementation{Name: "activity-test", Version: "1"}, nil).Connect(ctx, b, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { client.Close() })
+	return client
+}
+
 func TestAgentActivity(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	t.Setenv("DOCTOR_CHECKS", t.TempDir())
 	var mu sync.Mutex
 	var events []*pb.Event
 	ctx := t.Context()
-	session := func() *mcp.ClientSession {
-		s := newServer()
-		s.AddReceivingMiddleware(observe(func(e *pb.Event) { mu.Lock(); defer mu.Unlock(); events = append(events, e) }))
-		a, b := mcp.NewInMemoryTransports()
-		host, err := s.Connect(ctx, a, nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() { host.Close() })
-		client, err := mcp.NewClient(&mcp.Implementation{Name: "activity-test", Version: "1"}, nil).Connect(ctx, b, nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() { client.Close() })
-		return client
-	}
-	one, two := session(), session()
+	emit := func(e *pb.Event) { mu.Lock(); defer mu.Unlock(); events = append(events, e) }
+	one, two := activitySession(t, emit), activitySession(t, emit)
 	call := func(c *mcp.ClientSession, name string, args map[string]any) *mcp.CallToolResult {
 		r, err := c.CallTool(ctx, &mcp.CallToolParams{Name: "doctor_" + name, Arguments: args})
 		if err != nil {

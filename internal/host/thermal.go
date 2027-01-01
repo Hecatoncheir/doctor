@@ -21,6 +21,7 @@ type channelKey struct{ chip, model, label, input string }
 type thermalSample struct {
 	at    time.Time
 	value float64
+	busy  *float64
 }
 type diskLoad struct {
 	device os.FileInfo
@@ -95,13 +96,15 @@ func (h *ThermalHistory) observe(readings []facts.Temperature, now time.Time, lo
 			series.CPUBusy = utilization(h.load.cpu, load.cpu)
 		}
 		for _, point := range past {
-			series.Previous = append(series.Previous, facts.ThermalPoint{AgeMS: now.Sub(point.at).Milliseconds(), Celsius: point.value})
+			series.Previous = append(series.Previous, facts.ThermalPoint{AgeMS: now.Sub(point.at).Milliseconds(), Celsius: point.value, DiskBusy: point.busy})
 		}
 		// Частые ручные обновления не должны вытеснять последние полминуты.
 		if len(past) > 0 && now.Sub(past[0].at) < 2*time.Second {
 			past[0].value = min(past[0].value, t.Celsius)
+			// Для объединённого интервала не утверждаем, что нагрузка была низкой.
+			past[0].busy = nil
 		} else {
-			past = append([]thermalSample{{now, t.Celsius}}, past[:min(len(past), 15)]...)
+			past = append([]thermalSample{{now, t.Celsius, series.DiskBusy}}, past[:min(len(past), 15)]...)
 		}
 		next[key] = past
 	}

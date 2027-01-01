@@ -16,6 +16,13 @@ import (
 )
 
 type journalRow struct {
+	Boot       string          `json:"_BOOT_ID"`
+	Comm       string          `json:"_COMM"`
+	PID        string          `json:"_PID"`
+	UID        string          `json:"_UID"`
+	Unit       string          `json:"UNIT"`
+	UserUnit   string          `json:"USER_UNIT"`
+	JobResult  string          `json:"JOB_RESULT"`
 	Identifier string          `json:"SYSLOG_IDENTIFIER"`
 	Stamp      string          `json:"__REALTIME_TIMESTAMP"`
 	Transport  string          `json:"_TRANSPORT"`
@@ -33,7 +40,7 @@ func readSystemEvents(ctx context.Context, kernel *strings.Builder) (eventGroups
 func bootEvents(ctx context.Context, kernel *strings.Builder, offset int) (eventGroups, error) {
 	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "journalctl", "-b", strconv.Itoa(offset), "--no-pager", "-n", "5000", "-o", "json", "--output-fields=MESSAGE,MESSAGE_ID,_TRANSPORT,PRIORITY,SYSLOG_IDENTIFIER")
+	cmd := exec.CommandContext(ctx, "journalctl", "-b", strconv.Itoa(offset), "--no-pager", "-n", "5000", "-o", "json", "--output-fields=MESSAGE,MESSAGE_ID,_TRANSPORT,PRIORITY,SYSLOG_IDENTIFIER,_COMM,_PID,_UID,UNIT,USER_UNIT,JOB_RESULT")
 	if kernel != nil {
 		cmd.Args = append(cmd.Args, "-k")
 	}
@@ -67,6 +74,7 @@ func parseJournal(data []byte, kernel *strings.Builder) (eventGroups, error) {
 		return nil, fmt.Errorf("журнал недоступен")
 	}
 	products := map[string]string{}
+	pending := recoveries{}
 	rows := 0
 	for line := range bytes.Lines(data) {
 		rows++
@@ -88,8 +96,16 @@ func parseJournal(data []byte, kernel *strings.Builder) (eventGroups, error) {
 		if row.Transport == "kernel" && strings.HasPrefix(msg, "usb ") {
 			groups.usbEvent(products, msg, when)
 		}
-		groups.addRow(row, when, strings.ToLower(msg))
+		if !pending.observe(groups, row, stamp, when, msg) {
+			groups.addRow(row, when, strings.ToLower(msg))
+		}
 	}
+	for _, failures := range pending {
+		for _, f := range failures {
+			groups.record("system.journal", f.kind, f.when)
+		}
+	}
+	slices.SortFunc(groups["system.journal"], func(a, b facts.EventGroup) int { return strings.Compare(a.Kind, b.Kind) })
 	if rows >= 5000 {
 		groups["limited"] = []facts.EventGroup{{}}
 	}
@@ -123,6 +139,14 @@ func (groups eventGroups) addRow(row journalRow, when, msg string) {
 		return
 	}
 	level := []string{"emerg", "alert", "crit", "err"}[row.Level[0]-'0']
+	if level == "err" {
+		switch {
+		case row.Identifier == "bluetoothd" && strings.Contains(msg, "a2dp-sink profile connect failed"):
+			level = "a2dp.failed"
+		case row.Identifier == "steam-runtime-steam-remote" && strings.Contains(msg, "steam is not running"):
+			level = "steam.failed"
+		}
+	}
 	groups.record("system.journal", level, when)
 }
 

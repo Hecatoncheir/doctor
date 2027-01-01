@@ -42,7 +42,7 @@ In a combined report, `system.kernel` shows INFO when all actionable events are 
 
 Doctor is written in Go. Each check runs as a separate WebAssembly module. Copy a `.wasm` file into `checks/` and Doctor will discover it the next time it starts.
 
-[Architecture and WASI protocol](architecture.md) · [Roadmap](todo.md) · [Test results](docs/m10-verification.md) (in Russian)
+[Architecture and WASI protocol](architecture.md) · [Roadmap](todo.md) · [Test results](docs/m10-verification.md) (in Russian) · [M13 · `main`](docs/m13-verification.md)
 
 <details>
 <summary>What's new in v1.3.0 and which hardware still needs testing</summary>

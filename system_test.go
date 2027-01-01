@@ -18,6 +18,8 @@ func TestSystemWASM(t *testing.T) {
 	for _, id := range []string{"system.kernel", "system.journal", "system.watchdog", "system.coredumps"} {
 		test(id, "[]", `[{"kind":"err","count":2,"first":"2027-01-01T00:00:01Z","last":"2027-01-01T00:00:02Z"}]`)
 	}
+	check("system.journal", `[{"kind":"user.recovered","count":1,"first":"1","last":"1"}]`, "INFO")
+	check("system.journal", `[{"kind":"keyring.recovered","count":1,"first":"1","last":"1"},{"kind":"err","count":1,"first":"2","last":"2"}]`, "WARN")
 	for _, id := range []string{"system.services.user", "system.timers"} {
 		test(id, `{"total":2,"failed":[]}`, `{"total":1,"failed":["unit"]}`)
 	}

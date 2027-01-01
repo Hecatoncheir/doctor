@@ -151,13 +151,13 @@ func (r Report) Code() int {
 func (a *App) runOne(ctx context.Context, sample *host.Sample, e catalog.Entry, words map[string]string) p.Result {
 	input, err := sample.Input(ctx, e.Manifest)
 	if err != nil {
-		return p.Result{Status: "UNKNOWN", Message: err.Error()}
+		return explainUnavailable(a.Style, e.ID, input, err, p.Result{Status: "UNKNOWN", Message: err.Error()})
 	}
 	if len(e.Translations) > 0 {
 		input.Language = a.Style.WithDefaults().Language.ID
 		input.Messages = words
 	}
-	return a.Engine.Check(ctx, e.Module, input)
+	return explainUnavailable(a.Style, e.ID, input, nil, a.Engine.Check(ctx, e.Module, input))
 }
 
 // Код вычисляется из фактического результата, в том числе после повторного запуска.

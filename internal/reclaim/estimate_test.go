@@ -26,3 +26,27 @@ func TestProjection(t *testing.T) {
 		t.Fatal(rows)
 	}
 }
+
+func TestSuggestions(t *testing.T) {
+	m := p.Mount{Device: "8:1", Path: "/", Space: p.Capacity{Total: 100, Available: 4}}
+	home := p.Mount{Device: "8:2", Path: "/home", Space: m.Space}
+	files := Files{{"8:1", 1}: {"pacman", 2}}
+	rows, missing := files.project([]p.Mount{m, home, home}, "8:2", true)
+	if missing || len(rows) != 2 || len(rows[0].Next) != 1 || len(rows[1].Next) != 3 || rows[1].Gain != 0 || rows[0].Remaining != 4 {
+		t.Fatal(rows)
+	}
+	rows, _ = files.project([]p.Mount{m}, "8:1", true)
+	if len(rows[0].Next) != 3 {
+		t.Fatal(rows)
+	}
+	m.Space.Available = 8
+	rows, _ = files.project([]p.Mount{m}, "8:1", true)
+	if len(rows[0].Next) != 0 {
+		t.Fatal(rows)
+	}
+	m.Space.Total = 0
+	rows, _ = files.project([]p.Mount{m}, "8:1", true)
+	if len(rows) != 0 {
+		t.Fatal(rows)
+	}
+}

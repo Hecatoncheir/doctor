@@ -33,7 +33,7 @@
         "system.limits":{"type":"object","required":["files","threads"],"properties":{"files":{"$ref":"#/$defs/limit"},"threads":{"$ref":"#/$defs/limit"}}},
         "system.time":{"type":"boolean"},
         "system.boot":{"type":"object","required":["total_seconds","userspace_seconds"],"properties":{"total_seconds":{"type":"number","minimum":0},"userspace_seconds":{"type":"number","minimum":0}}},
-        "system.boot.slow":{"type":"array","items":{"type":"object","required":["name","seconds"],"properties":{"name":{"type":"string","minLength":1},"seconds":{"type":"number","minimum":0}}}},
+        "system.boot.slow":{"type":"array","items":{"type":"object","required":["name","seconds"],"properties":{"name":{"type":"string","minLength":1},"seconds":{"type":"number","minimum":0},"critical_chain":{"type":"boolean"}}}},
         "arch.dkms":{"$ref":"#/$defs/archList"},
         "arch.pacnew":{"$ref":"#/$defs/archList"},
         "arch.foreign":{"$ref":"#/$defs/archList"},
@@ -250,7 +250,7 @@
           "cpu_busy":{"type":"number","minimum":0,"maximum":100},
           "disk_busy":{"type":"number","minimum":0,"maximum":100},
           "previous":{"type":"array","maxItems":16,"items":{"type":"object","required":["age_ms","celsius"],
-            "properties":{"age_ms":{"type":"integer","minimum":1},"celsius":{"type":"number"}}}}
+            "properties":{"age_ms":{"type":"integer","minimum":1},"celsius":{"type":"number"},"disk_busy":{"type":"number","minimum":0,"maximum":100}}}}
         }}
       }
     },

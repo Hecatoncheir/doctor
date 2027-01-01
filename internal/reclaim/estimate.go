@@ -22,6 +22,7 @@ type candidate struct {
 type Files map[file]candidate
 
 type Forecast struct {
+	Next      []string          `json:"next_steps,omitempty"`
 	Path      string            `json:"path"`
 	Total     uint64            `json:"total_bytes"`
 	Before    uint64            `json:"available_bytes"`
@@ -60,7 +61,23 @@ func (files Files) Merge(other Files) {
 
 // Используем Bavail из storage.mounts. Зарезервированные блоки не считаются свободными.
 func (files Files) Project(mounts []p.Mount) ([]Forecast, bool) {
+	return files.project(mounts, homeDevice(), false)
+}
+
+func (files Files) Summary(mounts []p.Mount) ([]Forecast, bool) {
+	return files.project(mounts, homeDevice(), true)
+}
+
+func (files Files) project(mounts []p.Mount, home string, summary bool) ([]Forecast, bool) {
 	totals := map[string]map[string]uint64{}
+	if summary {
+		// Даже если архивов нет, заполненному разделу нужен следующий шаг.
+		for _, m := range mounts {
+			if !m.ReadOnly && m.Space.Total > 0 && mountcheck.Needed(m.Space.Total, m.Space.Available) > 0 {
+				totals[m.Device] = map[string]uint64{}
+			}
+		}
+	}
 	for k, v := range files {
 		if totals[k.dev] == nil {
 			totals[k.dev] = map[string]uint64{}
@@ -82,6 +99,15 @@ func (files Files) Project(mounts []p.Mount) ([]Forecast, bool) {
 		row.After = available + row.Gain
 		row.AfterPct = 100 * float64(row.After) / float64(total)
 		row.Remaining = mountcheck.Needed(total, row.After)
+		if row.Remaining > 0 {
+			row.Next = []string{"doctor check storage.deleted"}
+			if home != "" && m.Device == home {
+				row.Next = append(row.Next, "doctor check storage.large", "doctor clean shaders --dry-run")
+			}
+			if m.Type == "btrfs" {
+				row.Next = append(row.Next, "doctor check storage.snapshots")
+			}
+		}
 		rows = append(rows, row)
 	}
 	return rows, len(totals) > 0

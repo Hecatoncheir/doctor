@@ -37,3 +37,26 @@ func TestAdvisoryAndHardware(t *testing.T) {
 	v.Max = new(65.)
 	test("WARN", "порог датчика")
 }
+
+func TestDiskTrend(t *testing.T) {
+	v := facts.Temperature{Temperature: sdk.Temperature{Chip: "nvme-pci-0100", Label: "Sensor 2", Celsius: 81}}
+	s := &facts.ThermalSeries{DiskBusy: new(4.)}
+	v.Series = s
+	for ms := int64(3000); ms <= 30000; ms += 3000 {
+		s.Previous = append(s.Previous, facts.ThermalPoint{AgeMS: ms, Celsius: 84, DiskBusy: new(7.)})
+	}
+	check := func(want string, quiet bool) {
+		t.Helper()
+		line := assess(sdk.Input{}, v).Message
+		if !strings.Contains(line, want) || strings.Contains(line, "не выше 10%") != quiet {
+			t.Fatal(line)
+		}
+	}
+	check("-3.0 °C за 30 с", true)
+	s.Previous[1].DiskBusy = new(90.)
+	check("после уменьшения нагрузки", false)
+	s.Previous[1].DiskBusy = nil
+	check("-3.0 °C", false)
+	s.Previous[2].AgeMS = 20000
+	check("за 6 с", false)
+}
