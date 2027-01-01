@@ -54,6 +54,10 @@ func prepare(ctx context.Context, a *app.App, r request) (plan, error) {
 func describe(a *app.App, r request, p plan) plan {
 	op := maintenance.Operation{Kind: maintenance.Kind(r.Action), Target: r.Target, Preview: true, Rights: "user", Risk: "low"}
 	switch op.Kind {
+	case "pacnew":
+		op.Risk = "high"
+		op.Rights = "sudo"
+		op.Rollback = p.Rollback
 	case maintenance.Install:
 		if strings.Contains(r.Target, "://") {
 			op.Target = "git"

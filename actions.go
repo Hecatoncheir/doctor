@@ -25,15 +25,17 @@ var version = "dev"
 type plan = maintenance.Plan
 
 type request struct {
-	Action string   `json:"action" jsonschema:"background (target run), fix, optimize, snapshot, inspect, update, rollback, clean, install, track или settings"`
-	Target string   `json:"target" jsonschema:"fix: appearance. optimize: startup. rollback: settings или modules. snapshot: фильтр проверок или пустая строка. clean или settings: history. inspect: точный ID проверки SMBIOS. rollback: modules и один ID в names. update: self, modules, system, managers, flatpak, flatpak-system. clean: dev (go, pip), shaders (steam, mesa), summary (только оценка), cache, yay, orphans, flatpak, flatpak-system. install: имя зависимости, URL Git или official с профилем в names. track: URL Git и один ID в names. settings: recommended, all, custom, theme, language, profiles, overrides, network, startup, background"`
-	Names  []string `json:"names,omitempty" jsonschema:"Для settings history: on/off, необязательно часы замеров, дни средних, дни отчётов и МиБ. Для clean history без ID только автоматические записи, с ID только указанные ручные. Для startup режим quick, all, manual или custom с последующими ID проверок. Для profiles список ID, для overrides +ID или -ID, для network или background on или off. Имена для clean orphans, ID проверок для settings custom или один ID для update modules, settings theme или settings language"`
+	Action string   `json:"action" jsonschema:"background (target run), fix, optimize, snapshot, inspect, update, rollback, clean, pacnew, install, track или settings"`
+	Target string   `json:"target" jsonschema:"pacnew: merge или rollback. fix: appearance. optimize: startup. rollback: settings или modules. snapshot: фильтр проверок или пустая строка. clean или settings: history. inspect: точный ID проверки SMBIOS. rollback: modules и один ID в names. update: self, modules, system, managers, flatpak, flatpak-system. clean: dev (go, pip), shaders (steam, mesa), summary (только оценка), cache, yay, orphans, flatpak, flatpak-system. install: имя зависимости, URL Git или official с профилем в names. track: URL Git и один ID в names. settings: recommended, all, custom, theme, language, profiles, overrides, network, startup, background"`
+	Names  []string `json:"names,omitempty" jsonschema:"Для pacnew путь относительно /etc и необязательные номера фрагментов с единицы. Для отката только имя резервной копии. Для settings history: on/off, необязательно часы замеров, дни средних, дни отчётов и МиБ. Для clean history без ID только автоматические записи, с ID только указанные ручные. Для startup режим quick, all, manual или custom с последующими ID проверок. Для profiles список ID, для overrides +ID или -ID, для network или background on или off. Имена для clean orphans, ID проверок для settings custom или один ID для update modules, settings theme или settings language"`
 }
 
 func buildPlan(ctx context.Context, a *app.App, r request) (plan, error) {
 	system := maintenance.New(a.Manager)
 	system.Style = a.Style
 	switch r.Action {
+	case "pacnew":
+		return pacnewPlan(a, r)
 	case "background":
 		if r.Target != "run" || len(r.Names) != 0 {
 			return plan{}, fmt.Errorf("укажите background run")

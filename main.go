@@ -20,7 +20,7 @@ import (
 
 func printHelp() {
 	t := baseApp().Style.Text
-	for _, key := range []string{"title", "", "tui", "settings", "monitor", "profiles", "list", "check", "diagnose", "explain", "history", "journal", "fix", "background", "all", "storage", "recommendations", "install", "git", "official", "", "track", "rollback", "inspect", "version", "mcp", "service", "desktop", "updates", "update", "self", "clean", "dry", "", "directory"} {
+	for _, key := range []string{"title", "", "tui", "settings", "monitor", "profiles", "list", "check", "diagnose", "explain", "history", "journal", "fix", "background", "all", "storage", "recommendations", "install", "git", "official", "", "track", "rollback", "inspect", "version", "mcp", "service", "desktop", "updates", "update", "self", "clean", "pacnew", "dry", "", "directory"} {
 		if key == "" {
 			fmt.Println()
 			continue
@@ -99,6 +99,9 @@ func scan(ctx context.Context, a *app.App) {
 }
 
 func run(ctx context.Context, args []string) (int, error) {
+	if len(args) > 0 && args[0] == "__pacnew" {
+		return 0, pacnewHelper(ctx, args[1:])
+	}
 	if len(args) > 0 && (args[0] == "--help" || args[0] == "help" || args[0] == "-h") {
 		printHelp()
 		return 0, nil
@@ -113,6 +116,11 @@ func run(ctx context.Context, args []string) (int, error) {
 		}
 	}
 	switch args[0] {
+	case "pacnew":
+		if len(args) > 1 && args[1] == "diff" {
+			return 0, pacnewDiff(args[2:], asJSON)
+		}
+		return 0, maintenanceCLI(ctx, args, asJSON)
 	case "background":
 		return 0, backgroundCLI(ctx, args, asJSON)
 	case "journal":

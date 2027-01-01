@@ -150,6 +150,9 @@ func defaults() Bundle {
 
 var standard = defaults()
 
+// Builtin не читает пользовательские файлы при работе с повышенными правами.
+func Builtin(language string) Style { return standard.Resolve("", language) }
+
 func Load(dir string) Bundle {
 	b := Bundle{Themes: maps.Clone(standard.Themes), Languages: maps.Clone(standard.Languages)}
 	files := os.DirFS(dir)

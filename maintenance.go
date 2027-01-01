@@ -126,6 +126,8 @@ func maintenanceOptions(a *app.App, sources, backups []string) []maintenanceOpti
 		add(t("maintenance.shared"), "clean", "flatpak-system")
 	}
 	if a.Manager.Distro == "arch" {
+		add(t("pacnew.merge"), "pacnew", "merge")
+		add(t("pacnew.rollback"), "pacnew", "rollback")
 		for _, id := range []string{"cache", "yay", "orphans"} {
 			add(t("maintenance."+id), "clean", id)
 		}
@@ -178,7 +180,12 @@ func maintenanceUI(ctx context.Context, a *app.App) error {
 		return err
 	}
 	r := items[choice[0]].request
-	if r.Action == "inspect" {
+	if r.Action == "pacnew" {
+		r, err = pacnewMenu(a, r)
+		if err != nil {
+			return err
+		}
+	} else if r.Action == "inspect" {
 		ids, err := ui.Choose(a.Style, t("maintenance.inspect"), nil, options(sources...), false)
 		if err != nil || len(ids) == 0 {
 			return err

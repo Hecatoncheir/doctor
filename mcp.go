@@ -216,7 +216,7 @@ func serverWithState(changes bool, state *pending) *mcp.Server {
 	if !changes {
 		return srv
 	}
-	mcp.AddTool(srv, &mcp.Tool{Name: "doctor_plan", Description: "Проверить обновления или подготовить установку, настройку, обновление, откат либо очистку. Показать план перед doctor_apply. Следующий план заменяет предыдущий."},
+	mcp.AddTool(srv, &mcp.Tool{Name: "doctor_plan", Description: "Проверить обновления или подготовить установку, настройку, обновление, откат, слияние .pacnew в локальном терминале либо очистку. Показать план перед doctor_apply. Следующий план заменяет предыдущий."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, r request) (*mcp.CallToolResult, any, error) {
 			a, err := openApp(ctx)
 			if err != nil {

@@ -405,6 +405,23 @@ Update checks and archive cleanup require checkupdates and paccache from pacman-
 
 Doctor checks [GitHub Releases](https://github.com/Hecatoncheir/doctor/releases) for updates. If no stable release exists, Doctor reports this and leaves the executable in place. The installation directory must be writable. Use self-update for standalone binaries. For package-managed installations, use the same package manager to upgrade. Restart Doctor after replacement.
 
+### Review and merge .pacnew files on Arch Linux
+
+Use a path relative to `/etc` without the `.pacnew` suffix. The maintenance menu also offers merge and restore.
+
+```sh
+doctor pacnew diff locale.gen
+doctor pacnew merge locale.gen --dry-run
+doctor pacnew merge locale.gen
+doctor pacnew merge locale.gen 1 2 --dry-run
+```
+
+Only the local terminal displays the diff. Previews and JSON show hunk numbers, positions and line counts. Omit numbers to accept or skip each hunk. Press `q` to cancel. Doctor keeps enabled locales in the proposed `locale.gen` and rejects a selection that would disable them.
+
+Writing requires local confirmation via sudo. Doctor rechecks both files and saves an adjacent backup before replacement. Keep the `doctor pacnew rollback <backup-name>` command from the plan. Rollback restores the entire file and backs up the current version. The original `.pacnew` stays in place and may still appear in diagnostics.
+
+Both files must be readable UTF-8 text up to 256 KiB in protected directories. Doctor rejects links, extended attributes, unsafe permissions and overly large comparisons. Validate service-specific syntax separately.
+
 ## Add a check
 
 Create a directory next to the executable and build the example from this repository. Doctor itself needs no rebuild.
