@@ -93,6 +93,19 @@ func TestMCP(t *testing.T) {
 	if settings["all"] != false || len(settings["profiles"].([]any)) != 2 || settings["theme"] != "gruvbox" {
 		t.Fatal(settings)
 	}
+	if len(list["scenarios"].([]any)) != 9 {
+		t.Fatal("нет сценариев")
+	}
+	explanation := call("doctor_explain", map[string]any{"code": "storage.space/warn"})
+	if explanation["id"] != "storage.space" || !strings.Contains(explanation["meaning"].(string), "attention") {
+		t.Fatal(explanation)
+	}
+	if runtime.GOOS == "linux" {
+		diagnosis := call("doctor_diagnose", map[string]any{"symptom": "no-internet"})
+		if len(diagnosis["results"].([]any)) == 0 || len(diagnosis["unavailable"].([]any)) < 3 {
+			t.Fatal(diagnosis)
+		}
+	}
 	r := call("doctor_check", map[string]any{"target": "@storage"})
 	if len(r["results"].([]any)) == 0 {
 		t.Fatal("нет результатов по профилю")

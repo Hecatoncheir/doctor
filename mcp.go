@@ -95,6 +95,13 @@ type query struct {
 	Target string `json:"target,omitempty" jsonschema:"Категория, ID, @профиль, all или пустая строка для выбранного набора"`
 }
 
+type symptomQuery struct {
+	Symptom string `json:"symptom" jsonschema:"ID из doctor_list.scenarios"`
+}
+type codeQuery struct {
+	Code string `json:"code" jsonschema:"ID или код результата из doctor_check"`
+}
+
 func newServer() *mcp.Server {
 	srv := mcp.NewServer(&mcp.Implementation{Name: "doctor", Version: version}, nil)
 	state := new(pending)
@@ -107,7 +114,7 @@ func newServer() *mcp.Server {
 			defer a.Engine.Close(ctx)
 			s := a.Settings
 			s.Startup = s.StartupMode()
-			return nil, map[string]any{"version": version, "variant": variant, "settings": s, "appearance": preferences(a), "profiles": a.Profiles(), "modules": listRows(a), "errors": a.Errors}, nil
+			return nil, map[string]any{"version": version, "variant": variant, "settings": s, "appearance": preferences(a), "profiles": a.Profiles(), "scenarios": a.Scenarios(), "modules": listRows(a), "errors": a.Errors}, nil
 		})
 	mcp.AddTool(srv, &mcp.Tool{Name: "doctor_check", Description: "Запустить диагностику и получить рекомендации по установке программ."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, q query) (*mcp.CallToolResult, any, error) {
@@ -118,6 +125,24 @@ func newServer() *mcp.Server {
 			defer a.Engine.Close(ctx)
 			return nil, a.Run(ctx, q.Target), nil
 		})
+	mcp.AddTool(srv, &mcp.Tool{Name: "doctor_diagnose", Description: "Проверить симптом и связать гипотезы с кодами результатов из этого отчёта."}, func(ctx context.Context, _ *mcp.CallToolRequest, in symptomQuery) (*mcp.CallToolResult, any, error) {
+		a, err := openApp(ctx)
+		if err != nil {
+			return nil, nil, err
+		}
+		defer a.Engine.Close(ctx)
+		d, err := a.Diagnose(ctx, in.Symptom, nil)
+		return nil, d, err
+	})
+	mcp.AddTool(srv, &mcp.Tool{Name: "doctor_explain", Description: "Объяснить проверку или код результата без запуска диагностики."}, func(ctx context.Context, _ *mcp.CallToolRequest, in codeQuery) (*mcp.CallToolResult, any, error) {
+		a, err := openApp(ctx)
+		if err != nil {
+			return nil, nil, err
+		}
+		defer a.Engine.Close(ctx)
+		v, err := a.Explain(in.Code)
+		return nil, v, err
+	})
 	mcp.AddTool(srv, &mcp.Tool{Name: "doctor_plan", Description: "Проверить обновления или подготовить установку, настройку, обновление, откат либо очистку. Показать план перед doctor_apply. Следующий план заменяет предыдущий."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, r request) (*mcp.CallToolResult, any, error) {
 			a, err := openApp(ctx)

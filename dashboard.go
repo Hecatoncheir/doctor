@@ -83,7 +83,17 @@ func reportLines(r app.Report, note string, style presentation.Style) []ui.Repor
 }
 
 func reportFrame(a *app.App, r app.Report, note string) ui.Frame {
-	return ui.Frame{Rows: reportLines(r, note, a.Style), Installer: recommendationInstaller(a, r)}
+	rows := reportLines(r, note, a.Style)
+	for i, row := range rows {
+		switch row.Status {
+		case "WARN", "CRITICAL", "FAIL", "ERROR", "UNKNOWN":
+			code := row.ID + "/" + strings.ToLower(row.Status)
+			if v, err := a.Explain(code); err == nil {
+				rows[i].Details = append(slices.Clone(row.Details), v.Advice, "doctor explain "+code)
+			}
+		}
+	}
+	return ui.Frame{Rows: rows, Installer: recommendationInstaller(a, r)}
 }
 
 func dashboard(ctx context.Context, a *app.App) error {
@@ -124,7 +134,7 @@ func dashboard(ctx context.Context, a *app.App) error {
 	for {
 		t := a.Style.Text
 		title := strings.ToUpper(a.System.OS) + " / " + a.System.Arch + "   " + a.System.Distro
-		menu := options(t("repeat"), t("install"), t("settings"), t("git"), t("maintenance"), t("monitor"), t("exit"))
+		menu := options(t("repeat"), t("install"), t("settings"), t("git"), t("maintenance"), t("monitor"), t("diagnose"), t("exit"))
 		menu[1].Recommendations = true
 		source := func(ctx context.Context, requests <-chan string, send func(ui.Frame)) {
 			loadCatalog(ctx)
@@ -158,6 +168,9 @@ func dashboard(ctx context.Context, a *app.App) error {
 		case 5:
 			err = monitor(ctx, a, false)
 		case 6:
+			loadCatalog(ctx)
+			err = diagnoseUI(ctx, a)
+		case 7:
 			return nil
 		}
 		if err != nil {

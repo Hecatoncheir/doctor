@@ -149,3 +149,12 @@ func (a *App) runOne(ctx context.Context, sample *host.Sample, e catalog.Entry, 
 	}
 	return a.Engine.Check(ctx, e.Module, input)
 }
+
+// Код вычисляется из фактического результата, в том числе после повторного запуска.
+func (it Item) MarshalJSON() ([]byte, error) {
+	type plain Item
+	return json.Marshal(struct {
+		plain
+		Code string `json:"code,omitempty"`
+	}{plain(it), it.Code()})
+}

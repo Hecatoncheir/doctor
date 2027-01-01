@@ -19,7 +19,7 @@ import (
 
 func printHelp() {
 	t := baseApp().Style.Text
-	for _, key := range []string{"title", "", "tui", "settings", "monitor", "profiles", "list", "check", "all", "storage", "recommendations", "install", "git", "official", "", "track", "rollback", "inspect", "version", "mcp", "updates", "update", "self", "clean", "dry", "", "directory"} {
+	for _, key := range []string{"title", "", "tui", "settings", "monitor", "profiles", "list", "check", "diagnose", "explain", "all", "storage", "recommendations", "install", "git", "official", "", "track", "rollback", "inspect", "version", "mcp", "updates", "update", "self", "clean", "dry", "", "directory"} {
 		if key == "" {
 			fmt.Println()
 			continue
@@ -149,7 +149,7 @@ func run(ctx context.Context, args []string) (int, error) {
 		}
 		return 0, showPlan(ctx, p, asJSON, asJSON, a.Style)
 	}
-	if len(args) > 2 || (len(args) == 2 && args[0] != "install" && args[0] != "check") {
+	if len(args) > 2 || (len(args) == 2 && !slices.Contains([]string{"install", "check", "diagnose", "explain"}, args[0])) {
 		return 2, fmt.Errorf("проверьте аргументы с помощью doctor --help")
 	}
 	if asJSON && slices.Contains([]string{"install", "tui", "settings", "monitor"}, args[0]) {
@@ -168,6 +168,8 @@ func run(ctx context.Context, args []string) (int, error) {
 	}
 	scan(ctx, a)
 	switch args[0] {
+	case "diagnose", "explain":
+		return diagnosticsCLI(ctx, a, args, asJSON)
 	case "settings":
 		return 0, settings(a)
 	case "profiles":
@@ -264,6 +266,9 @@ func list(a *app.App, asJSON bool) (int, error) {
 func printReport(a *app.App, r app.Report) {
 	for _, it := range r.Results {
 		fmt.Printf("%-9s %-22s %s\n", it.Status, it.ID, ui.Clean(it.Message))
+		if it.Status == "WARN" || it.Status == "FAIL" || it.Status == "CRITICAL" || it.Status == "UNKNOWN" || it.Status == "ERROR" {
+			fmt.Println("   doctor explain " + it.Code())
+		}
 		for _, v := range it.Metrics {
 			fmt.Printf("   %s %.2f %s\n", v.Label, v.Value, v.Unit)
 		}
