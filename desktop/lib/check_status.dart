@@ -47,7 +47,7 @@ class CheckGroup extends StatelessWidget {
   final List<pb.Reading> rows;
   final bool closed;
   final VoidCallback? run;
-  final VoidCallback toggle;
+  final VoidCallback? toggle;
 
   String get status {
     final states = rows.map((r) => r.status).toSet();

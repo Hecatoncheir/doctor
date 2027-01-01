@@ -65,6 +65,7 @@ type menu struct {
 	installNote  string
 	loading      bool
 	spinning     bool
+	tracking     bool
 	step         int
 	style        presentation.Style
 	report       bool

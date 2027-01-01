@@ -17,20 +17,25 @@ class _ChecksState extends State<Checks> {
   final search = TextEditingController();
   final opened = <String>{};
   final foldedSearch = <String>{};
-  bool wasChecking = false;
+  bool tracking = false;
   late DateTime? lastFinished = widget.session.last;
   bool revealInitial = true;
 
-  bool get canRun => widget.session.online && !widget.session.checking;
+  bool get canRun =>
+      widget.session.online && !tracking && !widget.session.checking;
 
-  void syncGroups(List<pb.Reading> rows) {
-    if ((wasChecking && !widget.session.checking) ||
-        lastFinished != widget.session.last) {
+  void syncGroups(Iterable<pb.Reading> rows, bool active) {
+    if ((tracking && !active) || lastFinished != widget.session.last) {
       lastFinished = widget.session.last;
       opened.clear();
       foldedSearch.addAll(rows.map((r) => r.groupName));
     }
-    wasChecking = widget.session.checking;
+    if (active != tracking) positioned = false;
+    tracking = active;
+    if (active) {
+      revealInitial = false;
+      return;
+    }
     if (revealInitial && widget.initial != null) {
       final match = rows.where((r) => r.id == widget.initial).firstOrNull;
       if (match != null) {
@@ -86,9 +91,7 @@ class _ChecksState extends State<Checks> {
                 ),
               ),
               OutlinedButton.icon(
-                onPressed: widget.session.checking || !widget.session.online
-                    ? null
-                    : () => widget.session.run(row.id),
+                onPressed: !canRun ? null : () => widget.session.run(row.id),
                 icon: const Icon(Icons.refresh),
                 label: Text(context.t('retry')),
               ),
@@ -137,7 +140,8 @@ class _ChecksState extends State<Checks> {
       ...widget.session.rows,
     };
     final op = widget.operation;
-    if (op != null &&
+    if (!widget.session.checking &&
+        op != null &&
         (op.tool == 'doctor_diagnose' || op.tool == 'doctor_check')) {
       final readings = widget.session.events
           .where((e) => e.hasReading() && operationId(e) == operationId(op))
@@ -153,6 +157,29 @@ class _ChecksState extends State<Checks> {
             ? latest
             : row;
       }
+    }
+    final active = {
+      for (final row in all.values)
+        if (row.status == 'RUN') row.groupName,
+    };
+    syncGroups(all.values, active.isNotEmpty || widget.session.checking);
+    if (tracking) {
+      return all.values
+          .where(
+            (r) =>
+                active.contains(r.groupName) &&
+                r.status != 'SKIP' &&
+                r.status != 'MANUAL',
+          )
+          .toList()
+        ..sort((a, b) {
+          final group = a.groupName.compareTo(b.groupName);
+          if (group != 0) return group;
+          if ((a.status == 'RUN') != (b.status == 'RUN')) {
+            return a.status == 'RUN' ? -1 : 1;
+          }
+          return a.id.compareTo(b.id);
+        });
     }
     return all.values
         .where(
@@ -172,7 +199,6 @@ class _ChecksState extends State<Checks> {
   @override
   Widget build(BuildContext context) {
     final rows = filtered();
-    syncGroups(rows);
     final op = widget.operation;
     final content =
         op?.phase == pb.Event_Phase.STARTED &&
@@ -237,9 +263,9 @@ class _ChecksState extends State<Checks> {
       final name = entry.key;
       if (name.isNotEmpty) {
         separate();
-        final folded = searching
-            ? foldedSearch.contains(name)
-            : !opened.contains(name);
+        final folded =
+            !tracking &&
+            (searching ? foldedSearch.contains(name) : !opened.contains(name));
         tiles.add(
           SizedBox(
             height: 44,
@@ -249,10 +275,12 @@ class _ChecksState extends State<Checks> {
               run: canRun && !entry.value.any(isPending)
                   ? () => widget.session.runGroup(entry.value.first.id)
                   : null,
-              toggle: () => setState(() {
-                final states = searching ? foldedSearch : opened;
-                if (!states.remove(name)) states.add(name);
-              }),
+              toggle: tracking
+                  ? null
+                  : () => setState(() {
+                      final states = searching ? foldedSearch : opened;
+                      if (!states.remove(name)) states.add(name);
+                    }),
             ),
           ),
         );
@@ -261,7 +289,9 @@ class _ChecksState extends State<Checks> {
       }
       for (final item in entry.value) {
         separate();
-        if (item.id == selected) position(offset);
+        if (tracking ? item.status == 'RUN' : item.id == selected) {
+          position(offset);
+        }
         tiles.add(
           SizedBox(
             height: 68,
@@ -307,13 +337,14 @@ class _ChecksState extends State<Checks> {
   }
 
   Widget body(List<pb.Reading> rows) {
-    final row =
-        rows.where((r) => r.id == selected).firstOrNull ?? rows.firstOrNull;
+    final row = tracking
+        ? rows.firstOrNull
+        : rows.where((r) => r.id == selected).firstOrNull ?? rows.firstOrNull;
     return LayoutBuilder(
       builder: (context, box) {
         final narrow = box.maxWidth < 820;
         Widget list() => checkList(rows, row);
-        if (narrow && row != null && selected == row.id) {
+        if (narrow && !tracking && row != null && selected == row.id) {
           return detail(row, true);
         }
         return Column(
@@ -323,6 +354,7 @@ class _ChecksState extends State<Checks> {
                 Expanded(
                   child: TextField(
                     controller: search,
+                    enabled: !tracking,
                     decoration: InputDecoration(
                       prefixIcon: Icon(Icons.search),
                       hintText: context.t('search'),
@@ -341,18 +373,22 @@ class _ChecksState extends State<Checks> {
                 FilterChip(
                   label: Text(context.t('issues')),
                   selected: onlyWarnings,
-                  onSelected: (v) => setState(() {
-                    foldedSearch.clear();
-                    onlyWarnings = v;
-                    selected = null;
-                  }),
+                  onSelected: tracking
+                      ? null
+                      : (v) => setState(() {
+                          foldedSearch.clear();
+                          onlyWarnings = v;
+                          selected = null;
+                        }),
                 ),
               ],
             ),
             const SizedBox(height: 16),
             Expanded(
               child: row == null
-                  ? Center(child: Text(context.t('empty')))
+                  ? Center(
+                      child: Text(context.t(tracking ? 'checking' : 'empty')),
+                    )
                   : narrow
                   ? list()
                   : Row(

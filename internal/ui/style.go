@@ -79,7 +79,7 @@ func (m menu) summary() string {
 	counts := map[string]int{}
 	n := 0
 	for _, r := range m.original {
-		if r.ID == "" {
+		if r.ID == "" || m.tracking && (r.Status == "SKIP" || r.Status == "MANUAL") {
 			continue
 		}
 		n++

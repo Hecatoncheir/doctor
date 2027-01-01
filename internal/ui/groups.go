@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"slices"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -25,14 +26,37 @@ func (m menu) grouped() []ReportLine {
 		for n < len(rows) && rows[n].Group == start.Group {
 			n++
 		}
-		open := m.opened[start.Group]
-		out = append(out, m.category(rows[:n], open))
-		if open {
-			out = append(out, rows[:n]...)
-		}
+		group := rows[:n]
 		rows = rows[n:]
+		if m.tracking {
+			if !slices.ContainsFunc(group, running) {
+				continue
+			}
+			group = activeRows(group)
+		}
+		open := m.tracking || m.opened[start.Group]
+		out = append(out, m.category(group, open))
+		if open {
+			out = append(out, group...)
+		}
 	}
 	return out
+}
+
+// Первыми выводим выполняющиеся проверки, сохраняя исходный порядок остальных.
+func activeRows(group []ReportLine) []ReportLine {
+	rows := make([]ReportLine, 0, len(group))
+	for _, r := range group {
+		if running(r) {
+			rows = append(rows, r)
+		}
+	}
+	for _, r := range group {
+		if !running(r) && r.Status != "SKIP" && r.Status != "MANUAL" {
+			rows = append(rows, r)
+		}
+	}
+	return rows
 }
 
 var priorities = map[string]int{"RUN": 11, "WAIT": 10, "CRITICAL": 9, "FAIL": 8, "ERROR": 7, "WARN": 6, "UNKNOWN": 5, "PASS": 4, "INFO": 3, "SKIP": 2, "MANUAL": 1}
@@ -65,7 +89,7 @@ func (m menu) category(rows []ReportLine, open bool) ReportLine {
 }
 
 func (m *menu) categoryKey(key string) bool {
-	if m.inDetails() || m.cursor >= len(m.checks) || !m.checks[m.cursor].header {
+	if m.tracking || m.inDetails() || m.cursor >= len(m.checks) || !m.checks[m.cursor].header {
 		return false
 	}
 	group := m.checks[m.cursor].Group
@@ -86,32 +110,48 @@ func (m *menu) categoryKey(key string) bool {
 	return true
 }
 
-func (m *menu) collapseGroups() {
-	if len(m.opened) == 0 {
-		return
+func running(row ReportLine) bool { return row.Status == "RUN" }
+
+// Во время запуска меняется число строк. Выбор привязываем к проверке,
+// а после завершения возвращаем к заголовку её категории.
+func (m *menu) followProgress() bool {
+	if m.watch != nil {
+		return false
+	}
+	active := slices.ContainsFunc(m.original, func(r ReportLine) bool { return r.Group != "" && running(r) })
+	if !active && !m.tracking {
+		return false
 	}
 	option := m.optionIndex()
-	selected := m.cursor
-	if option >= 0 {
-		selected = m.previous
+	if len(m.checks) == 0 {
+		option = -1
 	}
-	index, count := 0, 0
-	for i, r := range m.checks {
-		if !r.header {
+	group := ""
+	if m.cursor < len(m.checks) {
+		group = m.checks[m.cursor].Group
+	}
+	m.tracking = active
+	m.opened = nil
+	m.pane = checksPane
+	m.offset, m.detailCursor = 0, 0
+	m.cursor = 0
+	count := 0
+	found := false
+	for _, row := range m.grouped() {
+		if row.ID == "" {
 			continue
 		}
-		if i <= selected {
-			index = count
+		if !found && ((active && running(row) && !row.header) || (!active && row.header && row.Group == group)) {
+			m.cursor = count
+			found = true
 		}
 		count++
 	}
-	m.opened = nil
-	m.pane = checksPane
-	m.cursor = index
-	m.previous = index
+	m.previous = m.cursor
 	if option >= 0 {
 		m.cursor = count + option
 	}
+	return true
 }
 
 func busy(status string) bool { return status == "WAIT" || status == "RUN" }

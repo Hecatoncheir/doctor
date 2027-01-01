@@ -19,6 +19,8 @@
 
 ![Doctor on Arch Linux. The left pane lists checks and the right pane shows usage for each logical CPU](docs/images/report-en.png)
 
+During a run only active categories appear. They expand automatically. When the run finishes, all categories return collapsed, including those with skipped checks.
+
 Use <kbd>↑</kbd> and <kbd>↓</kbd> to select a check. Press <kbd>→</kbd> to focus its details, <kbd>Space</kbd> to expand them, or <kbd>Enter</kbd> to run the check again.
 
 ## Getting started

@@ -86,6 +86,8 @@ func TestGroupedProgress(t *testing.T) {
 	for _, width := range []int{76, 120} {
 		m := resize(adaptive(), width, 24)
 		m.feed = &feed{ctx: t.Context(), requests: make(chan string, 1)}
+		m.original = nil
+		m.layout()
 		rows := []ReportLine{
 			{ID: "cpu.load", Group: "CPU", Name: "Load", Status: "RUN"},
 			{ID: "cpu.temp", Group: "CPU", Name: "Temperature", Status: "WAIT"},
@@ -98,7 +100,7 @@ func TestGroupedProgress(t *testing.T) {
 		}
 		frame()
 		before := m.View().Content
-		if !strings.Contains(before, "CPU  0/2") || !strings.Contains(before, "Storage  1/1") || !strings.Contains(before, "⊘ SKIP") || !m.spinning {
+		if !strings.Contains(before, "CPU  0/2") || strings.Contains(before, "Storage") || strings.Contains(before, "SKIP") || m.checks[m.cursor].ID != "cpu.load" || !m.spinning {
 			t.Fatal(before)
 		}
 		if _, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter}); cmd != nil {
@@ -109,7 +111,9 @@ func TestGroupedProgress(t *testing.T) {
 		if m.View().Content == before || cmd == nil {
 			t.Fatal("индикатор остановился")
 		}
-		m = press(press(press(m, tea.KeySpace), tea.KeyDown), tea.KeyDown)
+		if len(m.checks) != 3 || !m.tracking {
+			t.Fatal(m.checks)
+		}
 		rows[0].Status = "PASS"
 		rows[1].Status = "RUN"
 		frame()
@@ -118,7 +122,7 @@ func TestGroupedProgress(t *testing.T) {
 		}
 		rows[1].Status = "WARN"
 		frame()
-		if len(m.checks) != 2 || m.cursor != 0 || !m.checks[0].header {
+		if len(m.checks) != 2 || m.cursor != 0 || !m.checks[0].header || m.checks[1].Status != "SKIP" || m.tracking {
 			t.Fatal("категория осталась открытой")
 		}
 		_, launch := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})

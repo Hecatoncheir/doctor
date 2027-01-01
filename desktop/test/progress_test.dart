@@ -61,7 +61,7 @@ void main() {
               id: id,
               name: id,
               status: status,
-              groupName: 'CPU',
+              groupName: id.startsWith('gpu') ? 'GPU' : 'CPU',
             ),
           ),
         );
@@ -80,44 +80,50 @@ void main() {
       await tester.pumpWidget(DoctorApp(session: s));
       await tester.tap(find.byIcon(Icons.fact_check_outlined));
       await tester.pump();
-      expect(find.text('1/3'), findsOneWidget);
+      expect(find.text('0/2'), findsOneWidget);
       expect(find.byType(CircularProgressIndicator), findsWidgets);
       final first = find.byKey(const ValueKey('check/cpu.1'));
       final second = find.byKey(const ValueKey('check/cpu.2'));
-      expect(first, findsNothing);
-      await tester.tap(find.text('CPU'));
-      await tester.pump();
+      expect(first, findsOneWidget);
+      expect(find.text('GPU'), findsNothing);
+      expect(find.byKey(const ValueKey('check/cpu.3')), findsNothing);
+      expect(find.byKey(const ValueKey('check/cpu.4')), findsNothing);
       expect(
         tester.getTopLeft(first).dy -
             tester.getBottomLeft(find.byType(CheckGroup).first).dy,
         8,
       );
       expect(tester.getTopLeft(second).dy - tester.getBottomLeft(first).dy, 8);
-      expect(find.byIcon(Icons.block_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.block_rounded), findsNothing);
       expect(find.byIcon(Icons.circle_outlined), findsOneWidget);
       final field = tester.widget<TextField>(find.byType(TextField));
       final border = field.decoration!.border! as OutlineInputBorder;
       expect(border.borderRadius, BorderRadius.circular(12));
-      await tester.tap(find.text('CPU'));
+      report('cpu.1', 'PASS');
+      report('cpu.2', 'RUN');
+      report('gpu.1', 'RUN');
       await tester.pump();
-      expect(find.byKey(const ValueKey('check/cpu.2')), findsNothing);
-
+      expect(find.text('1/2'), findsOneWidget);
+      expect(find.byType(CheckGroup), findsNWidgets(2));
+      report('cpu.2', 'WARN');
+      await tester.pump();
+      expect(find.text('CPU'), findsNothing);
+      expect(find.byKey(const ValueKey('check/gpu.1')), findsOneWidget);
+      report('gpu.1', 'INFO');
+      await tester.pumpAndSettle();
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.text('3/3'), findsOneWidget);
+      expect(first, findsNothing);
       final headers = find.byType(CheckGroup);
       final gap =
           tester.getTopLeft(headers.last).dy -
           tester.getBottomLeft(headers.first).dy;
       expect(gap, 8);
-      report('cpu.1', 'PASS');
-      report('cpu.2', 'RUN');
-      await tester.pump();
-      expect(find.text('2/3'), findsOneWidget);
+      expect(s.events.length, 5);
       await tester.tap(find.text('CPU'));
-      report('cpu.2', 'WARN');
       await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.block_rounded), findsOneWidget);
       expect(find.byIcon(Icons.check_circle_outline_rounded), findsOneWidget);
-      expect(find.text('3/3'), findsOneWidget);
-      expect(find.byType(CircularProgressIndicator), findsNothing);
-      expect(s.events.length, 4);
       await tester.tap(find.byTooltip('Запустить категорию').first);
       await tester.pumpAndSettle();
       expect(s.group, isTrue);
