@@ -30,6 +30,12 @@ class ArchivesTest(unittest.TestCase):
             (dist / "official.wasm").write_bytes(b"wasm")
             (dist / f"Doctor-{tag}-macos-universal.dmg").write_bytes(b"setup")
             build(tag, dist, root)
+            for suffix in ("linux-amd64.run", "windows-amd64-setup.exe", "macos-universal.dmg"):
+                desktop = dist / f"Doctor-Desktop-{tag}-{suffix}"
+                desktop.touch()
+                with self.assertRaises(ValueError):
+                    check_assets(tag, dist)
+                desktop.write_bytes(b"setup")
             check_assets(tag, dist)
             recipe = (dist / "PKGBUILD").read_text()
             self.assertIn("pkgver=1.2.3_rc.2", recipe)
