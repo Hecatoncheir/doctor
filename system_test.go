@@ -28,3 +28,14 @@ func TestSystemWASM(t *testing.T) {
 	check("system.boot.slow", `[{"name":"test.service","seconds":30}]`, "WARN")
 	check("system.boot.slow", "", "UNKNOWN")
 }
+
+func TestKernelAndProcessWASM(t *testing.T) {
+	check := factCheck(t)
+	amd := `{"kind":"virt/tdx: unsupported","cpu_vendor":"AuthenticAMD","count":1,"first":"1","last":"1"}`
+	other := `{"kind":"virt/tdx","count":1,"first":"1","last":"1"}`
+	check("system.kernel", "["+amd+"]", "INFO")
+	check("system.kernel", "["+amd+","+other+"]", "WARN")
+	check("system.kernel", `[{"kind":"virt/tdx: unsupported","cpu_vendor":"GenuineIntel","count":1,"first":"1","last":"1"}]`, "WARN")
+	check("system.kernel", `[{"kind":"virt/tdx: unsupported","count":1,"first":"1","last":"1"}]`, "WARN")
+	check("system.restart", `{"checked":3,"skipped":1,"count":1,"pids":[12],"mappings":[{"pid":12,"name":"process","libraries":["a.so","b.so.2"]}]}`, "WARN")
+}

@@ -22,8 +22,12 @@ func Register(id, name, en string) {
 		Requires: []string{id}, Execution: &sdk.Execution{Cost: "periodic"},
 		Translations: sdk.Translations{"en": words}, Run: func(in sdk.Input) sdk.Result { return evaluate(in, id) },
 	}
-	if id == "system.kernel" {
+	if id == "system.restart" {
 		check.Version = "1.1.0"
+	}
+	if id == "system.kernel" {
+		check.Version = "1.2.0"
+		words["tdx.amd"] = "Intel TDX unavailable on AMD (informational)"
 		words["boots"] = "Previous boots sampled: {0}/3"
 		words["seen"] = "also seen in {0} previous samples"
 		words["new"] = "new in the available samples"
@@ -85,14 +89,19 @@ func Events(in sdk.Input, id string) sdk.Result {
 	if err != nil || v == nil {
 		return missing(in)
 	}
-	total := 0
+	total, notices := 0, 0
 	var details []string
 	for _, g := range v {
 		if g.Count < 1 || g.First == "" || g.Last < g.First {
 			return missing(in)
 		}
 		total += g.Count
-		line := fmt.Sprintf("%s × %d · %s — %s", g.Kind, g.Count, g.First, g.Last)
+		kind := g.Kind
+		if id == "system.kernel" && kind == "virt/tdx: unsupported" && g.CPUVendor == "AuthenticAMD" {
+			notices += g.Count
+			kind = in.Text("tdx.amd", "Intel TDX недоступна на AMD (для справки)")
+		}
+		line := fmt.Sprintf("%s × %d · %s — %s", kind, g.Count, g.First, g.Last)
 		if g.Compared != nil && *g.Compared > 0 {
 			if g.Seen > 0 {
 				line += " · " + in.Text("seen", "повторяется, предыдущих выборок с этой группой — {0}", fmt.Sprint(g.Seen))
@@ -110,6 +119,9 @@ func Events(in sdk.Input, id string) sdk.Result {
 		label = in.Text("darwin.events", "Ошибки и сбои за последние две минуты")
 	}
 	r := counted(label, total)
+	if notices > 0 && notices == total {
+		r.Status = "INFO"
+	}
 	if id == "hardware.usb.events" && total > 0 {
 		r.Status = "INFO"
 		for _, event := range v {
@@ -160,6 +172,13 @@ func processes(in sdk.Input, id string) sdk.Result {
 		if v.Count == 0 {
 			r.Status = "UNKNOWN"
 		}
+	}
+	if id == "system.restart" && len(v.Mappings) > 0 {
+		for _, m := range v.Mappings {
+			name := strings.TrimSpace(fmt.Sprintf("PID %d %s", m.PID, m.Name))
+			r.Details = append(r.Details, name+" · "+strings.Join(m.Libraries, ", "))
+		}
+		return r
 	}
 	var ids []string
 	for _, pid := range v.PIDs {

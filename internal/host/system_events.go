@@ -126,7 +126,20 @@ func (groups eventGroups) addRow(row journalRow, when, msg string) {
 	groups.record("system.journal", level, when)
 }
 
+func cpuVendor(cpuinfo string) string {
+	for line := range strings.Lines(cpuinfo) {
+		key, v, ok := strings.Cut(line, ":")
+		if ok && strings.TrimSpace(key) == "vendor_id" {
+			return strings.TrimSpace(v)
+		}
+	}
+	return ""
+}
+
 func kernelKind(msg string) string {
+	if strings.TrimSpace(msg) == "virt/tdx: tdx not supported by the host platform" {
+		return "virt/tdx: unsupported"
+	}
 	if strings.Contains(msg, "dualsense input crc") {
 		return "DualSense CRC"
 	}
@@ -195,6 +208,9 @@ func compareBoots(ctx context.Context, current eventGroups, read bootReader) []f
 		}
 	}
 	for i, g := range result {
+		if g.Kind == "virt/tdx: unsupported" {
+			result[i].CPUVendor = cpuVendor(sysValue("/proc", "cpuinfo"))
+		}
 		result[i].Compared = &compared
 		result[i].Seen = seen[g.Kind]
 		result[i].Limited = limited

@@ -100,3 +100,39 @@ func TestProcessSources(t *testing.T) {
 		}
 	}
 }
+
+func TestPlatformTDX(t *testing.T) {
+	if cpuVendor("processor : 0\nvendor_id\t: AuthenticAMD\n") != "AuthenticAMD" || cpuVendor("model name: AuthenticAMD") != "" {
+		t.Fatal("неверный производитель")
+	}
+	if kernelKind("virt/tdx: tdx not supported by the host platform") != "virt/tdx: unsupported" || kernelKind("virt/tdx: tdx not supported by the host platform: failure") != "virt/tdx" {
+		t.Fatal("слишком широкое правило TDX")
+	}
+}
+
+func TestRestartMappings(t *testing.T) {
+	root := t.TempDir()
+	write := func(file, data string) {
+		dir := filepath.Join(root, filepath.Dir(file))
+		if err := os.MkdirAll(dir, 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(root, file), []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("12/comm", "app\x1bname\n")
+	entry := "ab-cd r-xp 0 00:01 1 /private/secret/liba.so.12 (deleted)\n"
+	write("12/maps", entry+entry+"ab-cd r-xp 0 00:01 1 /private/secret/libb.so (deleted)\n")
+	write("13/maps", "ab-cd r--p 0 00:01 1 /etc/ld.so.cache (deleted)\n")
+	write("14/comm", "vanished")
+	write("15/maps/dir", "unreadable")
+	v, err := processFlags(t.Context(), root, true)
+	if err != nil || v.Count != 1 || v.Checked != 2 || v.Skipped != 1 || len(v.Mappings) != 1 {
+		t.Fatal(v, err)
+	}
+	m := v.Mappings[0]
+	if m.PID != 12 || m.Name != "app name" || strings.Join(m.Libraries, ",") != "liba.so.12,libb.so" {
+		t.Fatal(m)
+	}
+}

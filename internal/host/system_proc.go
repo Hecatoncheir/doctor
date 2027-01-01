@@ -6,7 +6,9 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"path"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -29,7 +31,8 @@ func processFlags(ctx context.Context, root string, libraries bool) (facts.Proce
 		if err = ctx.Err(); err != nil {
 			return out, err
 		}
-		flagged, err := processFlag(root+"/"+entry.Name(), libraries)
+		dir := root + "/" + entry.Name()
+		flagged, names, err := processFlag(dir, libraries)
 		if err != nil {
 			if !os.IsNotExist(err) {
 				out.Skipped++
@@ -37,11 +40,20 @@ func processFlags(ctx context.Context, root string, libraries bool) (facts.Proce
 			continue
 		}
 		out.Checked++
-		if flagged {
-			out.Count++
-			if len(out.PIDs) < 25 {
-				out.PIDs = append(out.PIDs, pid)
+		if !flagged {
+			continue
+		}
+		out.Count++
+		if len(out.PIDs) >= 25 {
+			continue
+		}
+		out.PIDs = append(out.PIDs, pid)
+		if libraries {
+			name := label(sysValue(dir, "comm"))
+			if name != "" {
+				name = path.Base(name)
 			}
+			out.Mappings = append(out.Mappings, facts.ProcessMapping{PID: pid, Name: name, Libraries: names})
 		}
 	}
 	if out.Checked == 0 {
@@ -50,31 +62,49 @@ func processFlags(ctx context.Context, root string, libraries bool) (facts.Proce
 	return out, nil
 }
 
-func processFlag(dir string, libraries bool) (bool, error) {
+func processFlag(dir string, libraries bool) (bool, []string, error) {
 	if libraries {
-		file, err := os.Open(dir + "/maps")
-		if err != nil {
-			return false, err
-		}
-		defer file.Close()
-		scanner := bufio.NewScanner(file)
-		for scanner.Scan() {
-			line := scanner.Bytes()
-			if bytes.HasSuffix(line, []byte(" (deleted)")) && deletedLibrary.Match(line) {
-				return true, nil
-			}
-		}
-		return false, scanner.Err()
+		names, err := mappedLibraries(dir)
+		return len(names) > 0, names, err
 	}
 	raw, err := os.ReadFile(dir + "/stat")
 	if err != nil {
-		return false, err
+		return false, nil, err
 	}
-	i := strings.LastIndexByte(string(raw), ')')
+	i := bytes.LastIndexByte(raw, ')')
 	if i < 1 || len(raw) <= i+2 {
-		return false, fmt.Errorf("неверный stat")
+		return false, nil, fmt.Errorf("неверный stat")
 	}
-	return raw[i+2] == 'Z', nil
+	return raw[i+2] == 'Z', nil, nil
+}
+
+// Для отчёта достаточно имён исполняемых отображений. Пути из maps не передаются.
+func mappedLibraries(dir string) ([]string, error) {
+	file, err := os.Open(dir + "/maps")
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+	var names []string
+	scanner := bufio.NewScanner(file)
+	for scanner.Scan() {
+		line := scanner.Bytes()
+		if !bytes.HasSuffix(line, []byte(" (deleted)")) || !deletedLibrary.Match(line) {
+			continue
+		}
+		start := bytes.LastIndexByte(line, '/')
+		if start < 0 {
+			continue
+		}
+		name := label(string(bytes.TrimSuffix(line[start+1:], []byte(" (deleted)"))))
+		if name != "" && !slices.Contains(names, name) {
+			names = append(names, name)
+			if len(names) == 6 {
+				break
+			}
+		}
+	}
+	return names, scanner.Err()
 }
 
 func resourceLimits(root string) (facts.Limits, error) {
