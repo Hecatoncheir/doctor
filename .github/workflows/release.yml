@@ -85,7 +85,7 @@ jobs:
 
   macos:
     needs: build
-    runs-on: macos-26-intel
+    runs-on: macos-26
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -112,6 +112,8 @@ jobs:
         include:
           - os: macos-26
             binary: doctor-minimal-darwin-arm64
+          - os: macos-26-intel
+            binary: doctor-minimal-darwin-amd64
           - os: windows-2025
             binary: doctor-minimal-windows-amd64.exe
           - os: ubuntu-24.04-arm
