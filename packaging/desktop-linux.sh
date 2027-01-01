@@ -12,6 +12,8 @@ file="dist/Doctor-Desktop-$VERSION-linux-amd64.run"
 makeself --quiet --nox11 --sha256 "$stage/app" "$file" "Doctor Desktop $VERSION" ./install.sh
 sh "$file" --check
 export HOME="$stage/test home"
+export XDG_RUNTIME_DIR="$stage/runtime"
+mkdir -m 700 "$XDG_RUNTIME_DIR"
 sh "$file" --quiet
 app="$HOME/.local/opt/doctor-desktop"
 cmp "$app/doctor" dist/doctor-linux-amd64

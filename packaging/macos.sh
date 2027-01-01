@@ -13,8 +13,7 @@ codesign --verify --all-architectures "$app"
 install -m 755 packaging/install.sh "$stage/app/Install Doctor.command"
 
 dmg="dist/Doctor-$VERSION-macos-universal.dmg"
-hdiutil create -quiet -volname Doctor -srcfolder "$stage/app" -format UDZO "$dmg"
-hdiutil verify "$dmg"
+bash packaging/dmg.sh "$stage/app" Doctor "$dmg"
 mount="$stage/mount"
 hdiutil attach -nobrowse -readonly -mountpoint "$mount" "$dmg"
 trap 'hdiutil detach "$mount" && rm -rf "$stage"' EXIT
