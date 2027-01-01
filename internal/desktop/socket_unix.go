@@ -1,10 +1,14 @@
+//go:build linux || darwin
+
 package desktop
 
 import (
+	"context"
 	"fmt"
 	"net"
 	"os"
 	"path/filepath"
+	"runtime"
 	"syscall"
 
 	"golang.org/x/sys/unix"
@@ -21,7 +25,10 @@ func privateDir(dir string) error {
 	return nil
 }
 
-func socketPath(create bool) (string, error) {
+func socketDir() (string, error) {
+	if runtime.GOOS == "darwin" {
+		return fmt.Sprintf("/private/tmp/doctor-%d", os.Getuid()), nil
+	}
 	dir := os.Getenv("XDG_RUNTIME_DIR")
 	if !filepath.IsAbs(dir) {
 		return "", fmt.Errorf("не задан XDG_RUNTIME_DIR")
@@ -29,7 +36,14 @@ func socketPath(create bool) (string, error) {
 	if err := privateDir(dir); err != nil {
 		return "", err
 	}
-	dir = filepath.Join(dir, "doctor")
+	return filepath.Join(dir, "doctor"), nil
+}
+
+func socketPath(create bool) (string, error) {
+	dir, err := socketDir()
+	if err != nil {
+		return "", err
+	}
 	if create {
 		if err := os.Mkdir(dir, 0700); err != nil && !os.IsExist(err) {
 			return "", err
@@ -75,4 +89,17 @@ func listen() (net.Listener, func(), error) {
 		return fail(err)
 	}
 	return l, func() { l.Close(); lock.Close() }, nil
+}
+
+func available() bool {
+	path, err := socketPath(false)
+	if err != nil {
+		return false
+	}
+	info, err := os.Lstat(path)
+	return err == nil && info.Mode()&os.ModeSocket != 0
+}
+
+func dial(ctx context.Context, path string) (net.Conn, error) {
+	return (&net.Dialer{}).DialContext(ctx, "unix", path)
 }

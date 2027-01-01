@@ -2,7 +2,7 @@ package desktop
 
 import (
 	"context"
-	"os"
+	"net"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -30,12 +30,7 @@ func NewPublisher() *Publisher {
 }
 
 func (p *Publisher) Emit(e *pb.Event) {
-	// Пока окно закрыто, не накапливаем данные и не устанавливаем соединение.
-	path, err := socketPath(false)
-	if err != nil {
-		return
-	}
-	if _, err = os.Stat(path); err != nil {
+	if !available() {
 		return
 	}
 	p.mu.Lock()
@@ -82,7 +77,8 @@ func (p *Publisher) send(ctx context.Context) {
 			if err != nil {
 				continue
 			}
-			conn, err = grpc.NewClient("unix://"+path, grpc.WithTransportCredentials(insecure.NewCredentials()))
+			conn, err = grpc.NewClient("passthrough:///desktop", grpc.WithTransportCredentials(insecure.NewCredentials()),
+				grpc.WithContextDialer(func(ctx context.Context, _ string) (net.Conn, error) { return dial(ctx, path) }))
 			if err != nil {
 				continue
 			}

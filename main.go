@@ -137,6 +137,9 @@ func run(ctx context.Context, args []string) (int, error) {
 		}
 		return 0, showPlan(ctx, p, asJSON, asJSON, a.Style)
 	case "desktop":
+		if len(args) == 2 && args[1] == "--stdio" && !asJSON {
+			return 0, desktop.ServeStdio(ctx, os.Stdin, os.Stdout, desktopCheck, desktopAppearance)
+		}
 		if len(args) != 1 || asJSON {
 			return 2, fmt.Errorf("doctor desktop")
 		}

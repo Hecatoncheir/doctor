@@ -28,6 +28,7 @@ require (
 
 require (
 	github.com/Hecatoncheir/doctor/sdk v0.2.0
+	github.com/Microsoft/go-winio v0.6.2
 	github.com/bits-and-blooms/bitset v1.24.6 // indirect
 	github.com/charmbracelet/colorprofile v0.4.3 // indirect
 	github.com/charmbracelet/ultraviolet v0.0.0-20261229025949-248a43a2084f // indirect

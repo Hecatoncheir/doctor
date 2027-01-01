@@ -1,9 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:grpc/grpc.dart';
+import 'package:grpc/service_api.dart' as api;
+import 'package:http2/transport.dart';
 
 import 'generated/desktop.pbgrpc.dart';
 import 'generated/fallback.dart';
@@ -28,7 +31,7 @@ class DoctorSession extends ChangeNotifier {
   String get executable =>
       Platform.environment['DOCTOR_BIN'] ??
       File(Platform.resolvedExecutable).parent.uri
-          .resolve('doctor')
+          .resolve(Platform.isWindows ? 'doctor.exe' : 'doctor')
           .toFilePath();
 
   String get mcpInstructions {
@@ -113,7 +116,7 @@ class DoctorSession extends ChangeNotifier {
   final events = <Event>[];
   final cursor = Cursor();
   Process? _process;
-  ClientChannel? _channel;
+  api.ClientChannel? _channel;
   DesktopClient? _client;
   bool _closed = false;
   bool online = false;
@@ -212,7 +215,13 @@ class DoctorSession extends ChangeNotifier {
 
   Future<void> _start() async {
     if (_process != null) return;
-    final process = await Process.start(executable, ['desktop']);
+    final stdio =
+        Platform.isWindows ||
+        Platform.environment['DOCTOR_DESKTOP_STDIO'] == '1';
+    final process = await Process.start(executable, [
+      'desktop',
+      if (stdio) '--stdio',
+    ]);
     if (_closed) {
       process.kill();
       return;
@@ -229,30 +238,44 @@ class DoctorSession extends ChangeNotifier {
       }),
     );
     try {
-      final hello = await process.stdout
-          .transform(utf8.decoder)
-          .transform(const LineSplitter())
-          .take(2)
-          .toList()
-          .timeout(const Duration(seconds: 6));
-      final path = hello.first;
-      _owner = hello[1];
-      if (!path.startsWith('/') || _closed || _process != process) {
-        throw StateError('Нет адреса');
-      }
-      final socket = InternetAddress(path, type: InternetAddressType.unix);
-      _channel = ClientChannel(
-        socket,
-        port: 0,
-        options: const ChannelOptions(
-          credentials: ChannelCredentials.insecure(),
-        ),
-      );
+      _channel = stdio ? _stdioChannel(process) : await _socketChannel(process);
       _client = DesktopClient(_channel!);
     } catch (_) {
       process.kill();
       rethrow;
     }
+  }
+
+  static const _options = ChannelOptions(
+    credentials: ChannelCredentials.insecure(),
+  );
+
+  api.ClientChannel _stdioChannel(Process process) {
+    final random = Random.secure();
+    _owner = base64Url.encode(List.generate(24, (_) => random.nextInt(256)));
+    process.stdin.add(ascii.encode(_owner));
+    return ClientTransportConnectorChannel(
+      _ChildTransport(process),
+      options: _options,
+    );
+  }
+
+  Future<api.ClientChannel> _socketChannel(Process process) async {
+    final hello = await process.stdout
+        .transform(utf8.decoder)
+        .transform(const LineSplitter())
+        .take(2)
+        .toList()
+        .timeout(const Duration(seconds: 6));
+    if (hello.length != 2 ||
+        !hello.first.startsWith('/') ||
+        _closed ||
+        _process != process) {
+      throw StateError('Нет адреса');
+    }
+    _owner = hello[1];
+    final socket = InternetAddress(hello.first, type: InternetAddressType.unix);
+    return ClientChannel(socket, port: 0, options: _options);
   }
 
   Future<void> _watch() async {
@@ -329,7 +352,29 @@ class DoctorSession extends ChangeNotifier {
     appearance.dispose();
     _stopLive();
     unawaited(_channel?.terminate());
-    unawaited(_process?.stdin.close());
+    if (_channel is! ClientTransportConnectorChannel) {
+      unawaited(_process?.stdin.close());
+    }
     super.dispose();
+  }
+}
+
+class _ChildTransport implements ClientTransportConnector {
+  _ChildTransport(this.process);
+  final Process process;
+
+  @override
+  String get authority => 'localhost';
+
+  @override
+  Future<ClientTransportConnection> connect() async =>
+      ClientTransportConnection.viaStreams(process.stdout, process.stdin);
+
+  @override
+  Future<int> get done => process.exitCode;
+
+  @override
+  void shutdown() {
+    process.kill();
   }
 }

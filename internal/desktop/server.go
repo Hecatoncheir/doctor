@@ -126,12 +126,9 @@ func Serve(ctx context.Context, in io.Reader, out io.Writer, check CheckFunc, ap
 		return err
 	}
 	defer release()
-	srv := grpc.NewServer(grpc.MaxRecvMsgSize(128 << 10))
-	service := newServer(check)
-	service.appearance = appearance
-	service.owner = rand.Text()
-	pb.RegisterDesktopServer(srv, service)
-	if _, err = fmt.Fprintf(out, "%s\n%s\n", l.Addr().String(), service.owner); err != nil {
+	owner := rand.Text()
+	srv := newGRPCServer(check, appearance, owner)
+	if _, err = fmt.Fprintf(out, "%s\n%s\n", l.Addr().String(), owner); err != nil {
 		return err
 	}
 	ctx, cancel := context.WithCancel(ctx)
@@ -139,4 +136,44 @@ func Serve(ctx context.Context, in io.Reader, out io.Writer, check CheckFunc, ap
 	go func() { _, _ = io.Copy(io.Discard, in); cancel() }()
 	go func() { <-ctx.Done(); srv.Stop() }()
 	return srv.Serve(l)
+}
+
+func newGRPCServer(check CheckFunc, appearance AppearanceFunc, owner string) *grpc.Server {
+	srv := grpc.NewServer(grpc.MaxRecvMsgSize(128 << 10))
+	service := newServer(check)
+	service.appearance = appearance
+	service.owner = owner
+	pb.RegisterDesktopServer(srv, service)
+	return srv
+}
+
+// ServeStdio соединяет Flutter с тем же сервером, что и MCP, без сетевого порта.
+// Первые 32 байта stdin содержат ключ окна, затем в обе стороны идёт HTTP/2.
+func ServeStdio(ctx context.Context, in io.Reader, out io.Writer, check CheckFunc, appearance AppearanceFunc) error {
+	var key [32]byte
+	if _, err := io.ReadFull(in, key[:]); err != nil {
+		return err
+	}
+	l, release, err := listen()
+	if err != nil {
+		return err
+	}
+	defer release()
+	srv := newGRPCServer(check, appearance, string(key[:]))
+	defer srv.Stop()
+	done := make(chan error, 3)
+	go func() { done <- srv.Serve(l) }()
+	conn, err := dial(ctx, l.Addr().String())
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	go func() { _, err := io.Copy(conn, in); done <- err }()
+	go func() { _, err := io.Copy(out, conn); done <- err }()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case err := <-done:
+		return err
+	}
 }
