@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Hecatoncheir/doctor/internal/facts"
 	"github.com/Hecatoncheir/doctor/internal/workstation"
 	p "github.com/Hecatoncheir/doctor/sdk/protocol"
 )
@@ -95,10 +96,14 @@ type Sample struct {
 	growth                                               p.Growth
 	growthErr                                            error
 	System
-	gpus    *gpuSnapshot
-	journal *kernelEvents
-	History *RSSHistory
-	mem     map[string]uint64
+	gpus       *gpuSnapshot
+	journal    *kernelEvents
+	History    *RSSHistory
+	Thermal    *ThermalHistory
+	sensorOnce sync.Once
+	sensors    []facts.Temperature
+	sensorErr  error
+	mem        map[string]uint64
 }
 
 // Фоновый обход нельзя разрешить, просто объявив дешёвый модуль.
@@ -283,7 +288,7 @@ func (s *Sample) read(ctx context.Context, name string) (any, error) {
 	case "system.failed":
 		return services(ctx)
 	case "hardware.temperatures", "hardware.sensors":
-		return temperatures(ctx, name)
+		return s.temperatures(ctx, name)
 	case "storage.nvme.smart":
 		return nvmeHealth(ctx)
 	case "storage.nvme":

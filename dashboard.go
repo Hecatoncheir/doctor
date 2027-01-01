@@ -207,8 +207,7 @@ func monitorSource(a *app.App, load bool) ui.Source {
 			return f
 		}
 		show := func(r app.Report) { send(frame(r, false)) }
-		initial := a.Stream(ctx, show)
-		schedule = a.Schedule(initial, time.Now())
+		initial, schedule := a.StartMonitor(ctx, show)
 		send(frame(initial, true))
 		for {
 			select {

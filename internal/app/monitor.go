@@ -13,6 +13,7 @@ type Schedule struct {
 	app       *App
 	last      Report
 	history   host.RSSHistory
+	thermal   host.ThermalHistory
 	next      map[string]time.Time
 	intervals map[string]int
 }
@@ -26,6 +27,15 @@ func (a *App) Schedule(initial Report, now time.Time) *Schedule {
 		}
 	}
 	return s
+}
+
+// StartMonitor сохраняет первый замер в той же сессии, что и последующие.
+func (a *App) StartMonitor(ctx context.Context, notify func(Report)) (Report, *Schedule) {
+	var thermal host.ThermalHistory
+	r := a.run(ctx, "", runOptions{monitor: true, notify: notify, thermal: &thermal})
+	schedule := a.Schedule(r, time.Now())
+	schedule.thermal = thermal
+	return r, schedule
 }
 
 // Refresh запускается последовательно. Ручной замер обновляет также разовые лёгкие проверки.
@@ -69,7 +79,7 @@ func (s *Schedule) refresh(ctx context.Context, now time.Time, manual bool, targ
 			notify(r)
 		}
 	}
-	r := s.app.run(ctx, "", runOptions{monitor: true, target: target, cached: cached, history: &s.history, notify: progress})
+	r := s.app.run(ctx, "", runOptions{monitor: true, target: target, cached: cached, history: &s.history, thermal: &s.thermal, notify: progress})
 	if ctx.Err() != nil {
 		return s.last, false
 	}

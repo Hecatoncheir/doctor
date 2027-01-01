@@ -3,7 +3,21 @@ package facts
 
 import p "github.com/Hecatoncheir/doctor/sdk/protocol"
 
+type ThermalPoint struct {
+	AgeMS   int64   `json:"age_ms"`
+	Celsius float64 `json:"celsius"`
+}
+
+type ThermalSeries struct {
+	Previous []ThermalPoint `json:"previous,omitempty"`
+	CPUBusy  *float64       `json:"cpu_busy,omitempty"`
+	DiskBusy *float64       `json:"disk_busy,omitempty"`
+}
+
 type Temperature struct {
+	Channel string         `json:"-"`
+	Alarm   bool           `json:"alarm,omitempty"`
+	Series  *ThermalSeries `json:"series,omitempty"`
 	p.Temperature
 	Max      *float64 `json:"max,omitempty"`
 	Critical *float64 `json:"critical,omitempty"`

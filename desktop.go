@@ -85,8 +85,7 @@ func liveReadings(ctx context.Context, a *app.App, send func(*pb.Reading) error)
 		selected[e.ID] = a.Settings.Enabled(e) && a.Settings.Automatic(e) && e.Monitoring != nil && e.Monitoring.Supported && (e.Execution == nil || e.Execution.Cost == "light" && !e.Execution.Network && !e.Execution.Privileged)
 	}
 	a.Settings.Selected = selected
-	report := a.Stream(ctx, nil)
-	schedule := a.Schedule(report, time.Now())
+	report, schedule := a.StartMonitor(ctx, nil)
 	var due map[string]bool
 	ticker := time.NewTicker(250 * time.Millisecond)
 	defer ticker.Stop()

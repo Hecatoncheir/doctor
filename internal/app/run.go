@@ -26,6 +26,7 @@ type runOptions struct {
 	target          string
 	cached          map[string]p.Result
 	history         *host.RSSHistory
+	thermal         *host.ThermalHistory
 	notify          func(Report)
 	requests        <-chan string
 }
@@ -229,7 +230,7 @@ type completion struct {
 
 // Только координатор меняет отчёт. Завершение задачи меняет её строку, а не порядок.
 func (b *batch) execute(ctx context.Context, system host.System, opt runOptions) {
-	sample := &host.Sample{System: system, History: opt.history}
+	sample := &host.Sample{System: system, History: opt.history, Thermal: opt.thermal}
 	journal := b.journalBatch()
 	finished := make(chan completion, parallelism)
 	var wg sync.WaitGroup

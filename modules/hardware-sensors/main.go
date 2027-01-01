@@ -14,6 +14,16 @@ func main() {
 		Monitoring: &sdk.Monitoring{Supported: true, Interval: 3}, Execution: &sdk.Execution{Cost: "light"},
 		Translations: sdk.Translations{"en": {
 			"name":         "Temperature sensors",
+			"composite":    "overall NVMe temperature",
+			"channel":      "additional NVMe channel",
+			"alarm":        "hardware alarm",
+			"single":       "single reading, duration unknown",
+			"short":        "observing for {0} s",
+			"sustained":    "sustained for at least {0} s",
+			"cooled":       "below threshold again",
+			"cpu":          "CPU usage",
+			"io":           "disk busy",
+			"unknown":      "threshold unavailable",
 			"tool.sensors": "Read temperature sensors",
 			"empty":        "No temperature readings",
 			"critical":     "critical sensor limit",
@@ -24,7 +34,7 @@ func main() {
 		Run:       check,
 		ID:        "hardware.sensors",
 		Name:      "Датчики температуры",
-		Version:   "1.5.0",
+		Version:   "1.6.0",
 		Platforms: []string{"linux"},
 		Requires:  []string{"hardware.sensors"},
 		Tools: []sdk.Tool{{
@@ -50,27 +60,95 @@ func validLimit(limit *float64) bool {
 	return limit != nil && *limit > 0 && *limit <= 200
 }
 
+// Для вывода об устойчивом нагреве требуются соседние замеры без пропусков.
+func hotDuration(series *facts.ThermalSeries, limit float64) int64 {
+	var age int64
+	for _, p := range series.Previous {
+		if p.AgeMS <= age || p.AgeMS-age > 7000 || p.Celsius < limit {
+			break
+		}
+		age = p.AgeMS
+	}
+	return age / 1000
+}
+
+func loadText(in sdk.Input, s *facts.ThermalSeries) string {
+	if s == nil {
+		return ""
+	}
+	if s.DiskBusy != nil {
+		return fmt.Sprintf(" · %s %.1f %%", in.Text("io", "занятость диска"), *s.DiskBusy)
+	}
+	if s.CPUBusy != nil {
+		return fmt.Sprintf(" · %s %.1f %%", in.Text("cpu", "нагрузка CPU"), *s.CPUBusy)
+	}
+	return ""
+}
+
+func threshold(t facts.Temperature) (float64, bool) {
+	if validLimit(t.Max) && (!validLimit(t.Critical) || *t.Max <= *t.Critical) {
+		return *t.Max, false
+	}
+	if strings.HasPrefix(t.Chip, "nvme-") && !validLimit(t.Critical) {
+		return advisoryLimit, true
+	}
+	return 0, false
+}
+
 func assess(in sdk.Input, t facts.Temperature) sdk.Result {
 	line := reading(t)
-	status := "INFO"
-	if validLimit(t.Max) && (!validLimit(t.Critical) || *t.Max <= *t.Critical) {
-		line += fmt.Sprintf(" · %s %.2f °C", in.Text("limit", "порог датчика"), *t.Max)
-		if t.Celsius >= *t.Max {
-			status = "WARN"
+	if strings.HasPrefix(t.Chip, "nvme-") {
+		role := in.Text("channel", "дополнительный канал NVMe")
+		if strings.EqualFold(t.Label, "Composite") {
+			role = in.Text("composite", "сводная температура NVMe")
 		}
-	} else if strings.HasPrefix(t.Chip, "nvme-") && !validLimit(t.Critical) {
-		line += fmt.Sprintf(" · %s %.2f °C", in.Text("estimate", "ориентир Doctor"), float64(advisoryLimit))
-		if t.Celsius >= advisoryLimit {
-			status = "WARN"
-		}
+		line += " · " + role
 	}
-	if validLimit(t.Critical) {
+	limit, advisory := threshold(t)
+	if limit > 0 {
+		source := in.Text("limit", "порог датчика")
+		if advisory {
+			source = in.Text("estimate", "ориентир Doctor")
+		}
+		line += fmt.Sprintf(" · %s %.2f °C", source, limit)
+	}
+	critical := validLimit(t.Critical)
+	if critical {
 		line += fmt.Sprintf(" · %s %.2f °C", in.Text("critical", "критический порог датчика"), *t.Critical)
-		if t.Celsius >= *t.Critical {
-			status = "CRITICAL"
-		}
+	} else if limit == 0 {
+		line += " · " + in.Text("unknown", "порог неизвестен")
 	}
-	return sdk.Result{Status: status, Message: line}
+	line += loadText(in, t.Series)
+	if t.Alarm {
+		line += " · " + in.Text("alarm", "аппаратная тревога")
+	}
+	if critical && t.Celsius >= *t.Critical {
+		return sdk.Result{Status: "CRITICAL", Message: line}
+	}
+	if t.Alarm {
+		return sdk.Warn(line)
+	}
+	if limit == 0 {
+		return sdk.Info(line)
+	}
+	if t.Celsius < limit {
+		if t.Series != nil && len(t.Series.Previous) > 0 && t.Series.Previous[0].Celsius >= limit {
+			line += " · " + in.Text("cooled", "снова ниже порога")
+		}
+		return sdk.Info(line)
+	}
+	if t.Series == nil {
+		return sdk.Warn(line + " · " + in.Text("single", "разовый замер, длительность неизвестна"))
+	}
+	seconds := hotDuration(t.Series, limit)
+	if seconds >= 30 {
+		return sdk.Warn(line + " · " + in.Text("sustained", "устойчивое превышение не менее {0} с", fmt.Sprint(seconds)))
+	}
+	line += " · " + in.Text("short", "наблюдение {0} с", fmt.Sprint(seconds))
+	if advisory {
+		return sdk.Info(line)
+	}
+	return sdk.Warn(line)
 }
 
 func check(in sdk.Input) sdk.Result {
@@ -122,10 +200,10 @@ func sensorMetrics(i int, t facts.Temperature) []sdk.Metric {
 		values = append(values, sdk.Metric{Key: key + suffix, Label: name, Value: value, Unit: "°C", Kind: "gauge"})
 	}
 	add("", t.Celsius)
-	if validLimit(t.Max) && (!validLimit(t.Critical) || *t.Max <= *t.Critical) {
-		add(".limit", *t.Max)
-	} else if strings.HasPrefix(t.Chip, "nvme-") && !validLimit(t.Critical) {
-		add(".advisory", advisoryLimit)
+	if limit, advisory := threshold(t); advisory {
+		add(".advisory", limit)
+	} else if limit > 0 {
+		add(".limit", limit)
 	}
 	if validLimit(t.Critical) {
 		add(".critical", *t.Critical)

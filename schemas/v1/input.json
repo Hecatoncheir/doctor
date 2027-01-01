@@ -245,7 +245,13 @@
       "properties":{
         "chip":{"type":"string"}, "device":{"type":"string"},
         "label":{"type":"string"}, "celsius":{"type":"number"},
-        "max":{"type":"number"}, "critical":{"type":"number"}
+        "max":{"type":"number"}, "critical":{"type":"number"}, "alarm":{"type":"boolean"},
+        "series":{"type":"object","properties":{
+          "cpu_busy":{"type":"number","minimum":0,"maximum":100},
+          "disk_busy":{"type":"number","minimum":0,"maximum":100},
+          "previous":{"type":"array","maxItems":16,"items":{"type":"object","required":["age_ms","celsius"],
+            "properties":{"age_ms":{"type":"integer","minimum":1},"celsius":{"type":"number"}}}}
+        }}
       }
     },
     "controller": {

@@ -38,12 +38,14 @@ func chipModels(root string) map[string]string {
 	return models
 }
 
-func temperatures(ctx context.Context, name string) (any, error) {
-	data, err := run(ctx, "sensors", "-j")
-	if err != nil {
-		return nil, err
-	}
-	readings, err := parseSensors(data, chipModels(controllers))
+func (s *Sample) temperatures(ctx context.Context, name string) (any, error) {
+	s.sensorOnce.Do(func() {
+		s.sensors, s.sensorErr = readTemperatures(ctx)
+		if s.Thermal != nil {
+			s.Thermal.observe(s.sensors, time.Now(), loadSnapshot())
+		}
+	})
+	readings, err := s.sensors, s.sensorErr
 	if err != nil || name == "hardware.sensors" {
 		return readings, err
 	}
@@ -53,6 +55,14 @@ func temperatures(ctx context.Context, name string) (any, error) {
 		values[i] = r.Celsius
 	}
 	return values, nil
+}
+
+func readTemperatures(ctx context.Context) ([]facts.Temperature, error) {
+	data, err := run(ctx, "sensors", "-j")
+	if err != nil {
+		return nil, err
+	}
+	return parseSensors(data, chipModels(controllers))
 }
 
 var inputKey = regexp.MustCompile("^temp[0-9]+_input$")
@@ -77,6 +87,17 @@ func parseSensors(data []byte, models map[string]string) ([]facts.Temperature, e
 	return readings, nil
 }
 
+func alarm(fields map[string]json.RawMessage, prefix string) bool {
+	for _, suffix := range []string{"_alarm", "_max_alarm", "_crit_alarm", "_emergency_alarm"} {
+		raw := fields[prefix+suffix]
+		var n float64
+		if string(raw) == "true" || json.Unmarshal(raw, &n) == nil && n > 0 {
+			return true
+		}
+	}
+	return false
+}
+
 func temperatureInputs(raw json.RawMessage) []facts.Temperature {
 	var fields map[string]json.RawMessage
 	if json.Unmarshal(raw, &fields) != nil {
@@ -98,8 +119,9 @@ func temperatureInputs(raw json.RawMessage) []facts.Temperature {
 			prefix := strings.TrimSuffix(key, "_input")
 			values = append(values, facts.Temperature{
 				Temperature: p.Temperature{Celsius: *v},
-				Max:         number(prefix + "_max"),
-				Critical:    number(prefix + "_crit"),
+				Channel:     prefix, Alarm: alarm(fields, prefix),
+				Max:      number(prefix + "_max"),
+				Critical: number(prefix + "_crit"),
 			})
 		}
 	}
