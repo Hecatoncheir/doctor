@@ -1,5 +1,7 @@
 # Doctor
 
+[Сайт Doctor](https://hecatoncheir.github.io/doctor/) · [Демо](https://hecatoncheir.github.io/doctor/#demo) · [Скачать](https://hecatoncheir.github.io/doctor/#install)
+
 Утилита диагностики компьютера на Go. Команда `doctor` открывает терминальный интерфейс. Проверки работают как отдельные модули WebAssembly. Для добавления проверки достаточно скопировать один файл в `checks/`.
 
 **Doctor v1.1.0** включает 104 встроенные проверки, Go SDK и сервер MCP. Набор применимых проверок зависит от ОС и оборудования. На Windows и macOS доступны проверки системного тома, памяти, служб и журналов. Полный набор ориентирован на Arch Linux.
