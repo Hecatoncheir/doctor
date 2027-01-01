@@ -70,3 +70,23 @@ func TestJournalInterrupted(t *testing.T) {
 		t.Fatal("отмена не учтена")
 	}
 }
+
+func TestMaintenanceMenuTargets(t *testing.T) {
+	a := newTestApp(t)
+	a.System.OS = "linux"
+	a.Manager.Available = func(name string) bool { return name == "flatpak" }
+	for _, sources := range [][]string{nil, {"memory.modules"}} {
+		seen := map[string]bool{}
+		for _, opt := range maintenanceOptions(a, sources, []string{"test.extra"}) {
+			seen[opt.Action+" "+opt.Target] = true
+			if opt.label == a.Style.Text("cache.shaders") && opt.Target != "shaders" {
+				t.Fatal(opt)
+			}
+		}
+		for _, id := range []string{"clean dev", "clean shaders", "clean flatpak", "update flatpak", "rollback modules"} {
+			if !seen[id] {
+				t.Fatal(id, seen)
+			}
+		}
+	}
+}

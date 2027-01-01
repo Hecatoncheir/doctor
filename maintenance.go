@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/Hecatoncheir/doctor/internal/app"
+	"github.com/Hecatoncheir/doctor/internal/packages"
 	"github.com/Hecatoncheir/doctor/internal/presentation"
 	"github.com/Hecatoncheir/doctor/internal/repository"
 	"github.com/Hecatoncheir/doctor/internal/ui"
@@ -96,37 +97,69 @@ func maintenanceCLI(ctx context.Context, args []string, asJSON bool) error {
 	return showPlan(ctx, p, preview, asJSON, a.Style)
 }
 
-func maintenanceUI(ctx context.Context, a *app.App) error {
+type maintenanceOption struct {
+	label string
+	request
+}
+
+func maintenanceOptions(a *app.App, sources, backups []string) []maintenanceOption {
 	t := a.Style.Text
-	labels := []string{"Doctor"}
-	for _, k := range []string{"modules", "system", "managers", "flatpak", "flatpak-system", "cache", "yay", "orphans", "user", "shared"} {
-		labels = append(labels, t("maintenance."+k))
+	var items []maintenanceOption
+	add := func(label, action, target string) {
+		items = append(items, maintenanceOption{label, request{Action: action, Target: target}})
 	}
-	targets := []string{"self", "modules", "system", "managers", "flatpak", "flatpak-system", "cache", "yay", "orphans", "flatpak", "flatpak-system"}
-	officialIndex := -1
-	if variant == "doctor-minimal" && officialDigest != "" {
-		officialIndex = len(labels)
-		labels = append(labels, t("official.download"))
+	add("Doctor", "update", "self")
+	add(t("maintenance.modules"), "update", "modules")
+	manager := packages.For(a.Manager.Distro)
+	if a.Manager.Distro == "arch" || manager.Name != "" && a.Manager.Available(manager.Name) {
+		title := t("maintenance.system")
+		if manager.Name != "" {
+			title = t("portable.update") + " · " + manager.Name
+		}
+		add(title, "update", "system")
+		add(t("maintenance.managers"), "update", "managers")
 	}
-	inspectIndex := -1
-	sources := inspectable(a)
-	if len(sources) > 0 {
-		inspectIndex = len(labels)
-		labels = append(labels, t("maintenance.inspect"))
+	if a.Manager.Available("flatpak") {
+		add(t("maintenance.flatpak"), "update", "flatpak")
+		add(t("maintenance.flatpak-system"), "update", "flatpak-system")
+		add(t("maintenance.user"), "clean", "flatpak")
+		add(t("maintenance.shared"), "clean", "flatpak-system")
+	}
+	if a.Manager.Distro == "arch" {
+		for _, id := range []string{"cache", "yay", "orphans"} {
+			add(t("maintenance."+id), "clean", id)
+		}
 	}
 	if a.System.OS == "linux" {
-		targets = append(targets, "dev", "shaders")
-		labels = append(labels, t("cache.dev"), t("cache.shaders"))
+		add(t("cache.dev"), "clean", "dev")
+		add(t("cache.shaders"), "clean", "shaders")
 	}
-	extra := configOptions(a)
-	extraStart := len(labels)
-	for _, r := range extra {
-		p, _ := configPlan(a, r)
-		labels = append(labels, p.Title)
+	if variant == "doctor-minimal" && officialDigest != "" {
+		add(t("official.download"), "install", "official")
 	}
-	backups := repository.Backups(a.Directory, a.Catalog)
+	if len(sources) > 0 {
+		add(t("maintenance.inspect"), "inspect", "")
+	}
+	for _, r := range configOptions(a) {
+		p, err := configPlan(a, r)
+		if err == nil {
+			add(p.Title, r.Action, r.Target)
+		}
+	}
 	if len(backups) > 0 {
-		labels = append(labels, t("maintenance.rollback"))
+		add(t("maintenance.rollback"), "rollback", "modules")
+	}
+	return items
+}
+
+func maintenanceUI(ctx context.Context, a *app.App) error {
+	t := a.Style.Text
+	sources := inspectable(a)
+	backups := repository.Backups(a.Directory, a.Catalog)
+	items := maintenanceOptions(a, sources, backups)
+	labels := make([]string, len(items))
+	for i, item := range items {
+		labels[i] = item.label
 	}
 	lines := []string{t("maintenance.help")}
 	if a.Manager.Distro == "arch" && a.Manager.Available("paccache") {
@@ -144,29 +177,19 @@ func maintenanceUI(ctx context.Context, a *app.App) error {
 	if err != nil || len(choice) == 0 {
 		return err
 	}
-	i := choice[0]
-	var r request
-	if i >= extraStart && i < extraStart+len(extra) {
-		r = extra[i-extraStart]
-	} else if i == officialIndex {
-		r = request{Action: "install", Target: "official"}
-	} else if i == inspectIndex {
+	r := items[choice[0]].request
+	if r.Action == "inspect" {
 		ids, err := ui.Choose(a.Style, t("maintenance.inspect"), nil, options(sources...), false)
 		if err != nil || len(ids) == 0 {
 			return err
 		}
 		r = request{Action: "inspect", Target: sources[ids[0]]}
-	} else if i >= len(targets) {
+	} else if r.Action == "rollback" && r.Target == "modules" {
 		ids, err := ui.Choose(a.Style, t("maintenance.rollback"), nil, options(backups...), false)
 		if err != nil || len(ids) == 0 {
 			return err
 		}
 		r = request{Action: "rollback", Target: "modules", Names: []string{backups[ids[0]]}}
-	} else {
-		r = request{Action: "update", Target: targets[i]}
-		if i >= 6 {
-			r.Action = "clean"
-		}
 	}
 	stop := ui.Progress(a.Style.Text("maintenance"))
 	p, err := prepare(ctx, a, r)
