@@ -19,6 +19,12 @@ func showPlan(ctx context.Context, p plan, preview, asJSON bool, style presentat
 		return json.NewEncoder(os.Stdout).Encode(p)
 	}
 	fmt.Println(ui.Clean(p.Title))
+	if p.Kind != "" {
+		fmt.Printf("  %s %s · %s %s · %s %s\n", p.Kind, ui.Clean(p.Target), style.Text("operation.risk"), style.Text("risk."+p.Risk), style.Text("operation.rights"), style.Text("rights."+p.Rights))
+		if p.Rollback != "" {
+			fmt.Println("  ↶ " + p.Rollback)
+		}
+	}
 	for _, line := range p.DisplayDetails() {
 		fmt.Println("  " + ui.Clean(line))
 	}
@@ -31,7 +37,13 @@ func showPlan(ctx context.Context, p plan, preview, asJSON bool, style presentat
 	if !confirm(style.Text("confirm") + " " + style.Text("yesno")) {
 		return fmt.Errorf("%s", style.Text("cancel"))
 	}
-	if err := p.Apply(ctx); err != nil {
+	stop := func() {}
+	if p.Rights == "user" && len(p.Command) == 0 {
+		stop = ui.Progress(p.Title)
+	}
+	err := p.Apply(ctx)
+	stop()
+	if err != nil {
 		return err
 	}
 	if p.Result != nil {
@@ -75,7 +87,9 @@ func maintenanceCLI(ctx context.Context, args []string, asJSON bool) error {
 		}
 		defer a.Engine.Close(ctx)
 	}
+	stop := ui.Progress(a.Style.Text("maintenance"))
 	p, err := prepare(ctx, a, r)
+	stop()
 	if err != nil {
 		return err
 	}
@@ -100,13 +114,21 @@ func maintenanceUI(ctx context.Context, a *app.App) error {
 		inspectIndex = len(labels)
 		labels = append(labels, t("maintenance.inspect"))
 	}
+	extra := configOptions(a)
+	extraStart := len(labels)
+	for _, r := range extra {
+		p, _ := configPlan(a, r)
+		labels = append(labels, p.Title)
+	}
 	backups := repository.Backups(a.Directory, a.Catalog)
 	if len(backups) > 0 {
 		labels = append(labels, t("maintenance.rollback"))
 	}
 	lines := []string{t("maintenance.help")}
 	if a.Manager.Distro == "arch" && a.Manager.Available("paccache") {
+		stop := ui.Progress(t("maintenance"))
 		summary, err := prepare(ctx, a, request{Action: "clean", Target: "summary"})
+		stop()
 		if err != nil {
 			lines = append(lines, t("maintenance.error")+" · "+ui.Clean(err.Error()))
 		} else {
@@ -120,7 +142,9 @@ func maintenanceUI(ctx context.Context, a *app.App) error {
 	}
 	i := choice[0]
 	var r request
-	if i == officialIndex {
+	if i >= extraStart && i < extraStart+len(extra) {
+		r = extra[i-extraStart]
+	} else if i == officialIndex {
 		r = request{Action: "install", Target: "official"}
 	} else if i == inspectIndex {
 		ids, err := ui.Choose(a.Style, t("maintenance.inspect"), nil, options(sources...), false)
@@ -140,7 +164,9 @@ func maintenanceUI(ctx context.Context, a *app.App) error {
 			r.Action = "clean"
 		}
 	}
+	stop := ui.Progress(a.Style.Text("maintenance"))
 	p, err := prepare(ctx, a, r)
+	stop()
 	if err != nil {
 		return err
 	}

@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -150,5 +151,27 @@ func replace(path string, src io.Reader, expected string) error {
 	if err = os.Rename(backup, path+".previous"); err != nil {
 		return err
 	}
-	return os.Rename(tmp.Name(), path)
+	if err = os.Rename(tmp.Name(), path); err != nil {
+		return err
+	}
+	if err = verifyInstalled(path, expected); err != nil {
+		return errors.Join(err, os.Rename(path+".previous", path))
+	}
+	return nil
+}
+
+func verifyInstalled(path, expected string) error {
+	f, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	h := sha256.New()
+	if _, err = io.Copy(h, f); err != nil {
+		return err
+	}
+	if fmt.Sprintf("sha256:%x", h.Sum(nil)) != expected {
+		return errors.New("не удалось подтвердить замену Doctor")
+	}
+	return nil
 }

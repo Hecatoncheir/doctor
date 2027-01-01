@@ -18,6 +18,7 @@ import (
 )
 
 type Plan struct {
+	Operation
 	Result   *p.Result                   `json:"-"`
 	Cleanup  *Cleanup                    `json:"cleanup,omitempty"`
 	Warnings map[string]string           `json:"warnings,omitempty"`

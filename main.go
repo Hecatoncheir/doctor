@@ -19,7 +19,7 @@ import (
 
 func printHelp() {
 	t := baseApp().Style.Text
-	for _, key := range []string{"title", "", "tui", "settings", "monitor", "profiles", "list", "check", "diagnose", "explain", "history", "all", "storage", "recommendations", "install", "git", "official", "", "track", "rollback", "inspect", "version", "mcp", "updates", "update", "self", "clean", "dry", "", "directory"} {
+	for _, key := range []string{"title", "", "tui", "settings", "monitor", "profiles", "list", "check", "diagnose", "explain", "history", "journal", "fix", "all", "storage", "recommendations", "install", "git", "official", "", "track", "rollback", "inspect", "version", "mcp", "updates", "update", "self", "clean", "dry", "", "directory"} {
 		if key == "" {
 			fmt.Println()
 			continue
@@ -112,6 +112,11 @@ func run(ctx context.Context, args []string) (int, error) {
 		}
 	}
 	switch args[0] {
+	case "journal":
+		if len(args) != 1 {
+			return 2, fmt.Errorf("doctor journal [--json]")
+		}
+		return 0, journal(ctx, baseApp(), asJSON, false)
 	case "history", "snapshot", "diff", "export":
 		return 0, historyCLI(ctx, args, asJSON)
 	case "track":
@@ -123,7 +128,7 @@ func run(ctx context.Context, args []string) (int, error) {
 			return 2, err
 		}
 		defer a.Engine.Close(ctx)
-		p, err := trackPlan(ctx, a, args[1], args[2:])
+		p, err := prepare(ctx, a, request{"track", args[1], args[2:]})
 		if err != nil {
 			return 2, err
 		}
@@ -139,13 +144,13 @@ func run(ctx context.Context, args []string) (int, error) {
 		}
 		fmt.Println(variant, version)
 		return 0, nil
-	case "updates", "update", "self-update", "clean", "rollback", "inspect":
+	case "fix", "optimize", "updates", "update", "self-update", "clean", "rollback", "inspect":
 		return 0, maintenanceCLI(ctx, args, asJSON)
 	}
 	if len(args) >= 2 && args[0] == "install" && args[1] == "official" {
 		a := baseApp()
 		a.Catalog = &catalog.Catalog{}
-		p, err := officialPlan(a, args[2:])
+		p, err := prepare(ctx, a, request{"install", "official", args[2:]})
 		if err != nil {
 			return 2, err
 		}

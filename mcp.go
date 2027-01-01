@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Hecatoncheir/doctor/internal/maintenance"
 	protocol "github.com/Hecatoncheir/doctor/sdk/protocol"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -105,6 +106,10 @@ type codeQuery struct {
 func newServer() *mcp.Server {
 	srv := mcp.NewServer(&mcp.Implementation{Name: "doctor", Version: version}, nil)
 	state := new(pending)
+	mcp.AddTool(srv, &mcp.Tool{Name: "doctor_journal", Description: "Показать последние операции обслуживания без запуска команд."}, func(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, any, error) {
+		events, err := maintenance.Journal(journalDir(baseApp()))
+		return nil, map[string]any{"events": events}, err
+	})
 	mcp.AddTool(srv, &mcp.Tool{Name: "doctor_history", Description: "Показать историю, часовые средние, сравнить или экспортировать снимки без записи."}, func(ctx context.Context, _ *mcp.CallToolRequest, q historyQuery) (*mcp.CallToolResult, any, error) {
 		a := baseApp()
 		out, err := readHistory(ctx, a, q)

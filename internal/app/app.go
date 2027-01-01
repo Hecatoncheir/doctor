@@ -38,6 +38,7 @@ func (s Settings) Enabled(e catalog.Entry) bool {
 }
 
 type App struct {
+	configData []byte
 	*catalog.Catalog
 	System            host.System
 	Manager           packages.Manager
@@ -58,9 +59,13 @@ func (a *App) Read() error {
 	if err != nil {
 		return err
 	}
-	if err := json.Unmarshal(b, &a.Settings); err != nil {
+	var next Settings
+	if err := json.Unmarshal(b, &next); err != nil {
 		return err
 	}
+	a.Settings = next
+	a.First = false
+	a.configData = b
 	a.ReloadStyle()
 	return nil
 }
@@ -82,33 +87,6 @@ func (a *App) Name(e catalog.Entry) string {
 		return v
 	}
 	return e.Name
-}
-
-func (a *App) Save(s Settings) error {
-	dir := filepath.Dir(a.Config)
-	if err := os.MkdirAll(dir, 0700); err != nil {
-		return err
-	}
-	f, err := os.CreateTemp(dir, "config-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(f.Name())
-	err = json.NewEncoder(f).Encode(s)
-	closeErr := f.Close()
-	if err != nil {
-		return err
-	}
-	if closeErr != nil {
-		return closeErr
-	}
-	if err := os.Rename(f.Name(), a.Config); err != nil {
-		return err
-	}
-	a.Settings = s
-	a.Style = a.Resources.Resolve(s.Theme, s.Language)
-	a.First = false
-	return nil
 }
 
 type Item struct {

@@ -22,15 +22,17 @@ var version = "dev"
 type plan = maintenance.Plan
 
 type request struct {
-	Action string   `json:"action" jsonschema:"snapshot, inspect, update, rollback, clean, install, track или settings"`
-	Target string   `json:"target" jsonschema:"snapshot: фильтр проверок или пустая строка. clean или settings: history. inspect: точный ID проверки SMBIOS. rollback: modules и один ID в names. update: self, modules, system, managers, flatpak, flatpak-system. clean: summary (только оценка), cache, yay, orphans, flatpak, flatpak-system. install: имя зависимости, URL Git или official с профилем в names. track: URL Git и один ID в names. settings: recommended, all, custom, theme, language, profiles, overrides, network, startup"`
+	Action string   `json:"action" jsonschema:"fix, optimize, snapshot, inspect, update, rollback, clean, install, track или settings"`
+	Target string   `json:"target" jsonschema:"fix: appearance. optimize: startup. rollback: settings или modules. snapshot: фильтр проверок или пустая строка. clean или settings: history. inspect: точный ID проверки SMBIOS. rollback: modules и один ID в names. update: self, modules, system, managers, flatpak, flatpak-system. clean: summary (только оценка), cache, yay, orphans, flatpak, flatpak-system. install: имя зависимости, URL Git или official с профилем в names. track: URL Git и один ID в names. settings: recommended, all, custom, theme, language, profiles, overrides, network, startup"`
 	Names  []string `json:"names,omitempty" jsonschema:"Для settings history: on/off, необязательно часы замеров, дни средних, дни отчётов и МиБ. Для clean history без ID только автоматические записи, с ID только указанные ручные. Для startup режим quick, all, manual или custom с последующими ID проверок. Для profiles список ID, для overrides +ID или -ID, для network on или off. Имена для clean orphans, ID проверок для settings custom или один ID для update modules, settings theme или settings language"`
 }
 
-func prepare(ctx context.Context, a *app.App, r request) (plan, error) {
+func buildPlan(ctx context.Context, a *app.App, r request) (plan, error) {
 	system := maintenance.New(a.Manager)
 	system.Style = a.Style
 	switch r.Action {
+	case "fix", "optimize":
+		return configPlan(a, r)
 	case "snapshot":
 		return snapshotPlan(a, r)
 	case "inspect":
@@ -45,9 +47,13 @@ func prepare(ctx context.Context, a *app.App, r request) (plan, error) {
 		case "modules":
 			return modulePlan(ctx, a, r.Names)
 		default:
-			return system.Upgrade(ctx, r.Target)
+			p, err := system.Upgrade(ctx, r.Target)
+			return system.Checked(p, r.Target, true), err
 		}
 	case "rollback":
+		if r.Target == "settings" {
+			return configPlan(a, r)
+		}
 		if r.Target != "modules" || len(r.Names) != 1 {
 			return plan{}, fmt.Errorf("укажите rollback modules и один ID")
 		}
@@ -60,7 +66,8 @@ func prepare(ctx context.Context, a *app.App, r request) (plan, error) {
 		if r.Target == "history" {
 			return historyClean(ctx, a, r.Names)
 		}
-		return system.Clean(ctx, r.Target, r.Names)
+		p, err := system.Clean(ctx, r.Target, r.Names)
+		return system.Checked(p, r.Target, false), err
 	case "install":
 		if r.Target == "official" {
 			return officialPlan(a, r.Names)

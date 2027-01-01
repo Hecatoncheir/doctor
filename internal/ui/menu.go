@@ -54,6 +54,7 @@ type section struct {
 }
 
 type menu struct {
+	search       search
 	feed         *feed
 	pane         paneMode
 	detailCursor int
@@ -336,6 +337,9 @@ func (m menu) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.installNote = ""
 		name := key.String()
 		if m.loading && name != "q" && name != "ctrl+c" && name != "esc" {
+			return m, nil
+		}
+		if m.searchKey(key) {
 			return m, nil
 		}
 		if index, ok := m.toolAtCursor(); ok && (name == "enter" || name == "space" || name == " ") {

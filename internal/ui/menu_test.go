@@ -213,3 +213,48 @@ func TestReportColumnWidths(t *testing.T) {
 		}
 	}
 }
+
+func TestSearchNavigation(t *testing.T) {
+	m := sampleReport()
+	m.report = true
+	m.layout()
+	for _, k := range "/Память" {
+		m = press(m, k)
+	}
+	if !m.search.editing || !strings.Contains(m.View().Content, "Память") {
+		t.Fatal(m.search)
+	}
+	m = press(m, tea.KeyEnter)
+	if m.cursor != 1 || m.accepted {
+		t.Fatal(m.cursor)
+	}
+	for _, k := range "/ОдулЯ" {
+		m = press(m, k)
+	}
+	m = press(m, tea.KeyEnter)
+	if m.cursor != 2 {
+		t.Fatal(m.cursor)
+	}
+	for _, k := range "/e" {
+		m = press(m, k)
+	}
+	m = press(m, tea.KeyEnter)
+	if m.cursor != 0 {
+		t.Fatal(m.cursor)
+	}
+	m = press(m, 'n')
+	if m.cursor != 1 {
+		t.Fatal(m.cursor)
+	}
+	m = press(m, 'N')
+	if m.cursor != 0 {
+		t.Fatal(m.cursor)
+	}
+	for _, k := range "/q" {
+		m = press(m, k)
+	}
+	m = press(m, tea.KeyEsc)
+	if m.search.editing || m.search.query != "e" {
+		t.Fatal(m.search)
+	}
+}

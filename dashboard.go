@@ -113,7 +113,7 @@ func dashboard(ctx context.Context, a *app.App) error {
 				return err
 			}
 			if len(choice) > 0 && choice[0] == 0 {
-				p, err := officialPlan(a, nil)
+				p, err := prepare(ctx, a, request{Action: "install", Target: "official"})
 				if err != nil {
 					return err
 				}
@@ -134,7 +134,7 @@ func dashboard(ctx context.Context, a *app.App) error {
 	for {
 		t := a.Style.Text
 		title := strings.ToUpper(a.System.OS) + " / " + a.System.Arch + "   " + a.System.Distro
-		menu := options(t("repeat"), t("install"), t("settings"), t("git"), t("maintenance"), t("monitor"), t("diagnose"), t("history"), t("exit"))
+		menu := options(t("repeat"), t("install"), t("settings"), t("git"), t("maintenance"), t("monitor"), t("diagnose"), t("history"), t("journal"), t("exit"))
 		menu[1].Recommendations = true
 		source := func(ctx context.Context, requests <-chan string, send func(ui.Frame)) {
 			loadCatalog(ctx)
@@ -173,6 +173,8 @@ func dashboard(ctx context.Context, a *app.App) error {
 		case 7:
 			err = historyUI(ctx, a)
 		case 8:
+			err = journal(ctx, a, false, true)
+		case 9:
 			return nil
 		}
 		if err != nil {

@@ -113,7 +113,9 @@ func (m menu) reportView() tea.View {
 		header += "   " + m.watch.label(m.style)
 	}
 	note := ""
-	if m.installNote != "" {
+	if m.search.editing {
+		note = m.paint("accent", "/"+m.search.draft+"▏")
+	} else if m.installNote != "" {
 		note = m.paint("warning", Clean(m.installNote))
 	}
 	lines := []string{header, m.summary(), note}

@@ -88,3 +88,27 @@ func TestFlatpak(t *testing.T) {
 		t.Fatal(*called, err)
 	}
 }
+
+func TestVerifyTransaction(t *testing.T) {
+	data := map[string]string{"flatpak": "org.test.App"}
+	s, called := mockSystem(t, data)
+	ctx := t.Context()
+	p, err := s.Upgrade(ctx, "flatpak")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p = s.Checked(p, "flatpak", true)
+	data["flatpak"] = "org.changed"
+	if p.Apply(ctx) == nil || *called != "" {
+		t.Fatal("устаревший план")
+	}
+	data["flatpak"] = "org.test.App"
+	if p.Apply(ctx) == nil || *called == "" {
+		t.Fatal("успешный код возврата без изменений")
+	}
+	s.Run = func(context.Context, bool, string, ...string) error { data["flatpak"] = ""; return nil }
+	p, err = s.Upgrade(ctx, "flatpak")
+	if err != nil || s.Checked(p, "flatpak", true).Apply(ctx) != nil {
+		t.Fatal(err)
+	}
+}

@@ -122,6 +122,7 @@ func installTools(ctx context.Context, a *app.App, tools []p.Tool) (map[string]b
 
 func installTool(ctx context.Context, a *app.App, t p.Tool) error {
 	p, err := toolPlan(ctx, a, t)
+	p = describe(a, request{Action: "install", Target: t.Binary}, p)
 	if err != nil {
 		return err
 	}
@@ -138,7 +139,7 @@ func installGit(ctx context.Context, a *app.App, url string) error {
 			return err
 		}
 	}
-	p, err := gitPlan(ctx, a, url)
+	p, err := prepare(ctx, a, request{Action: "install", Target: url})
 	if err != nil {
 		return err
 	}

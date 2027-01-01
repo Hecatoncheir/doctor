@@ -195,6 +195,9 @@ func (u Update) Apply(dir string) error {
 	if err = root.Rename(path+".new", path); err == nil {
 		err = root.Rename(meta+".new", meta)
 	}
+	if err == nil {
+		err = verify(root, u.ID, u.Next.source())
+	}
 	if err != nil {
 		return errors.Join(err, root.Rename(path+".bak", path), root.Rename(meta+".bak", meta))
 	}
