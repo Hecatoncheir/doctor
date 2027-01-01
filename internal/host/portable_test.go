@@ -21,3 +21,10 @@ func TestMacSources(t *testing.T) {
 		t.Fatal(out, err)
 	}
 }
+
+func TestEmptyLaunchd(t *testing.T) {
+	failed, err := launchFailures("PID\tStatus\tLabel\n-\t0\tservice\n")
+	if err != nil || failed == nil || len(failed) > 0 {
+		t.Fatal("при отсутствии ошибок нужно передавать массив", err)
+	}
+}

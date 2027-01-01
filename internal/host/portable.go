@@ -130,7 +130,7 @@ func macMemory(size, data string) (p.Memory, error) {
 }
 
 func launchFailures(data string) ([]string, error) {
-	var names []string
+	names := []string{}
 	if !strings.HasPrefix(data, "PID") {
 		return nil, errors.New("неизвестный ответ launchd")
 	}
