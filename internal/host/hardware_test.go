@@ -23,13 +23,16 @@ func TestSensors(t *testing.T) {
 	if err != nil || len(values) != 2 || values[0].Chip != "cpu" || values[0].Celsius != 0 || values[1].Device != "Test SSD" || values[1].Label != "Sensor 2" || values[1].Celsius != 72.5 {
 		t.Fatal(values, err)
 	}
+	if values[1].Max != nil || values[1].Critical == nil || *values[1].Critical != 95 || values[0].Max == nil || *values[0].Max != 100 {
+		t.Fatal(values, err)
+	}
 	if _, err = parseSensors([]byte("{"), nil); err == nil {
 		t.Fatal("неверный JSON")
 	}
 }
 
 func TestSMARTData(t *testing.T) {
-	for data, want := range map[string]string{`{"error":"Permission denied"}`: "permission", `{"media_errors":-1}`: "invalid", "{": "invalid"} {
+	for data, want := range map[string]string{`{"error":"Permission denied"}`: "permission", `{"media_errors":-1}`: "invalid", "{": "invalid", "null": "invalid", "{}": "invalid"} {
 		if _, code := decodeSMART([]byte(data)); code != want {
 			t.Fatal(data, code)
 		}

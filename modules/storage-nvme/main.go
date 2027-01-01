@@ -12,26 +12,27 @@ func main() {
 		Category: "storage", Profiles: []string{"storage", "hardware"},
 		Monitoring: &sdk.Monitoring{Supported: true, Interval: 300}, Execution: &sdk.Execution{Cost: "periodic"},
 		Translations: sdk.Translations{"en": {
-			"name":       "NVMe devices",
-			"tool.nvme":  "Read NVMe SMART data",
-			"empty":      "No NVMe data",
-			"none":       "No NVMe controllers detected",
-			"ok":         "No SMART warnings",
-			"critical":   "Critical NVMe warning",
-			"warn":       "Review NVMe metrics",
-			"unknown":    "Incomplete SMART access",
-			"permission": "No permission to read SMART",
-			"invalid":    "Invalid SMART response",
-			"timeout":    "SMART read timed out",
-			"missing":    "SMART unavailable",
-			"flags":      "flags {0}",
-			"wear":       "wear {0}%",
-			"spare":      "spare {0}% (threshold {1}%)",
-			"errors":     "media errors {0}",
-			"partial":    "incomplete SMART data",
-			"state":      "controller state",
-			"temp":       "Composite temperature",
-			"wear.label": "Wear", "spare.label": "Spare", "errors.label": "Media errors",
+			"name":         "NVMe devices",
+			"tool.nvme":    "Read NVMe SMART data",
+			"empty":        "No NVMe data",
+			"none":         "No NVMe controllers detected",
+			"ok":           "No SMART warnings",
+			"critical":     "Critical NVMe warning",
+			"warn":         "Review NVMe metrics",
+			"unknown":      "Incomplete SMART access",
+			"tool_missing": "nvme is missing. Install nvme-cli",
+			"permission":   "SMART access denied. Check read permissions for /dev/{0}",
+			"invalid":      "Invalid SMART data. Check nvme-cli JSON support",
+			"timeout":      "SMART read timed out. Retry when the drive is idle",
+			"missing":      "SMART read failed. Check the controller state and nvme-cli version",
+			"flags":        "flags {0}",
+			"wear":         "wear {0}%",
+			"spare":        "spare {0}% (threshold {1}%)",
+			"errors":       "media errors {0}",
+			"partial":      "incomplete SMART data. Check which fields nvme-cli reports",
+			"state":        "controller state",
+			"temp":         "Composite temperature",
+			"wear.label":   "Wear", "spare.label": "Spare", "errors.label": "Media errors",
 			"high":        "temperature threshold reached",
 			"spare_low":   "spare below threshold",
 			"temp_flag":   "temperature outside limits",
@@ -43,7 +44,7 @@ func main() {
 		Run:         check,
 		ID:          "storage.nvme",
 		Name:        "Устройства NVMe",
-		Version:     "1.3.0",
+		Version:     "1.4.0",
 		Recommended: true,
 		Platforms:   []string{"linux"},
 		Requires:    []string{"storage.nvme.smart"},
@@ -104,16 +105,18 @@ func check(in sdk.Input) sdk.Result {
 
 func assess(in sdk.Input, d sdk.NVMeHealth) (int, string) {
 	switch d.Error {
+	case "missing_tool":
+		return unknown, in.Text("tool_missing", "Утилита nvme не найдена. Установите nvme-cli")
 	case "permission":
-		return unknown, in.Text("permission", "нет прав на чтение SMART")
+		return unknown, in.Text("permission", "нет прав на чтение SMART. Проверьте доступ к /dev/{0}", d.Controller)
 	case "invalid":
-		return unknown, in.Text("invalid", "некорректный ответ SMART")
+		return unknown, in.Text("invalid", "некорректный ответ SMART. Проверьте поддержку JSON в nvme-cli")
 	case "timeout":
-		return unknown, in.Text("timeout", "истекло время чтения SMART")
+		return unknown, in.Text("timeout", "истекло время чтения SMART. Повторите проверку при низкой нагрузке")
 	}
 	s := d.SMART
 	if s == nil || d.Error != "" {
-		return unknown, in.Text("missing", "SMART недоступен")
+		return unknown, in.Text("missing", "не удалось прочитать SMART. Проверьте состояние контроллера и версию nvme-cli")
 	}
 	level := normal
 	var fields []string
@@ -143,7 +146,7 @@ func assess(in sdk.Input, d sdk.NVMeHealth) (int, string) {
 		}
 	}
 	if s.Warning == nil || s.Used == nil || s.Spare == nil || s.Threshold == nil || s.MediaErrors == nil {
-		fields = append(fields, in.Text("partial", "неполные данные SMART"))
+		fields = append(fields, in.Text("partial", "неполные данные SMART. Проверьте доступные поля в отчёте nvme-cli"))
 		level = max(level, unknown)
 	}
 	return level, strings.Join(fields, ", ")

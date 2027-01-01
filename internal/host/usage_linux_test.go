@@ -81,3 +81,23 @@ func TestDeletedHardlinks(t *testing.T) {
 		t.Fatal(err, r)
 	}
 }
+
+func TestNestedDirectories(t *testing.T) {
+	root := t.TempDir()
+	writeStorageFile(t, filepath.Join(root, "top/a/b/c/d/file"), "data")
+	writeStorageFile(t, filepath.Join(root, "top/mount/file"), "ignore")
+	if err := os.Symlink("/", filepath.Join(root, "top/a/link")); err != nil {
+		t.Fatal(err)
+	}
+	r, err := directorySizes(t.Context(), root, map[string]bool{filepath.Join(root, "top/mount"): true})
+	if err != nil || r.Count != 1 || len(r.Nested) != 3 || r.Nested[2].Label != "~/top/a/b/c" || r.Bytes != r.Largest[0].Bytes || r.Nested[2].Bytes == 0 {
+		t.Fatal(err, r)
+	}
+	for i := range 15 {
+		writeStorageFile(t, filepath.Join(root, "top", string(rune('e'+i)), "file"), "data")
+	}
+	r, err = directorySizes(t.Context(), root, nil)
+	if err != nil || len(r.Nested) != 12 {
+		t.Fatal(err, r)
+	}
+}

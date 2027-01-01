@@ -46,6 +46,10 @@ func TestStorageWASM(t *testing.T) {
 		smart(sdk.ATAHealth{Passed: new(false)}, "CRITICAL", 0)
 		smart(sdk.ATAHealth{ExitCode: 8}, "CRITICAL", 0)
 		smart(sdk.ATAHealth{Error: "permission"}, "UNKNOWN", 0)
+		mixed := run("storage.smart", "storage.smart", []sdk.ATAHealth{{Device: "sda", Error: "permission"}, {Device: "sdb", Passed: new(false)}}, "CRITICAL", 0)
+		if !strings.Contains(mixed.Details[0], "/dev/sda") {
+			t.Fatal(mixed)
+		}
 		smart(sdk.ATAHealth{Error: "standby"}, "SKIP", 0)
 		run("storage.smart", "storage.smart", []sdk.ATAHealth{}, "SKIP", 0)
 		d := sdk.NVMeHealth{Controller: "nvme0", State: "live", Temperature: new(60.), Max: new(75.), Critical: new(87.), Error: "permission"}

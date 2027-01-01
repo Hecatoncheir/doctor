@@ -136,10 +136,16 @@ func (b *batch) plan(ctx context.Context, a *App, e catalog.Entry, filter string
 
 func (a *App) requires(tools []p.Tool) p.Result {
 	var names []string
+	var details []string
 	for _, tool := range tools {
 		names = append(names, tool.Binary)
+		if pkg := tool.Packages[a.System.Distro]; pkg != "" {
+			details = append(details, tool.Binary+" · "+pkg+" · "+tool.Description)
+		}
 	}
-	return skipped(a.Style.Text("required") + " " + strings.Join(names, ", "))
+	r := skipped(a.Style.Text("required") + " " + strings.Join(names, ", "))
+	r.Details = details
+	return r
 }
 
 func skipped(reason string) p.Result { return p.Result{Status: "SKIP", Message: reason} }

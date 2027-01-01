@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Hecatoncheir/doctor/internal/facts"
 	"github.com/Hecatoncheir/doctor/sdk"
 )
 
@@ -49,6 +50,19 @@ func TestMemoryAndDiskWASM(t *testing.T) {
 		t.Fatal(sw)
 	}
 	run("memory.swap", sdk.Swap{}, "INFO")
+	full := facts.Swap{Swap: sdk.Swap{Capacity: free, In: new(uint64(0)), Out: new(uint64(0)), Seconds: 1}, RAM: &sdk.Capacity{Total: 100, Available: 10}, ZRAMOnly: new(true)}
+	run("memory.swap", full, "INFO")
+	full.RAM.Available = 9
+	run("memory.swap", full, "WARN")
+	full.RAM.Available = 50
+	full.Out = new(uint64(1 << 20))
+	run("memory.swap", full, "WARN")
+	full.Out = new(uint64(0))
+	full.ZRAMOnly = new(false)
+	run("memory.swap", full, "WARN")
+	full.ZRAMOnly = new(true)
+	full.RAM = nil
+	run("memory.swap", full, "WARN")
 	run("memory.zram", []sdk.ZRAM{}, "SKIP")
 	run("memory.zram", []sdk.ZRAM{{Device: "zram0", Size: 1 << 30}}, "INFO")
 	run("memory.oom", sdk.OOM{}, "UNKNOWN")
@@ -93,11 +107,11 @@ func TestOfficialCatalog(t *testing.T) {
 	}
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	if err := os.Mkdir(filepath.Join(home, "fixture"), 0700); err != nil {
+	if err := os.MkdirAll(filepath.Join(home, "fixture", "child", "grandchild"), 0700); err != nil {
 		t.Fatal(err)
 	}
 	r := a.Run(t.Context(), "storage.large")
-	if len(r.Results) != 1 || r.Results[0].Status != "INFO" || !strings.Contains(strings.Join(r.Results[0].Details, " "), "~/fixture") {
+	if len(r.Results) != 1 || r.Results[0].Status != "INFO" || !strings.Contains(strings.Join(r.Results[0].Details, " "), "~/fixture/child/grandchild") {
 		t.Fatal(r)
 	}
 	r = a.Run(t.Context(), "memory.usage")

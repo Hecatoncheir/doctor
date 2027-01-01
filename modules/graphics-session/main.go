@@ -6,7 +6,7 @@ import (
 
 func main() {
 	sdk.Register(sdk.Check{
-		ID: "graphics.session", Name: "Графический сеанс", Version: "1.0.0", Category: "graphics",
+		ID: "graphics.session", Name: "Графический сеанс", Version: "1.1.0", Category: "graphics",
 		Platforms: []string{"linux"}, Requires: []string{"graphics.session"}, Profiles: []string{"hardware", "gaming"},
 
 		Execution:    &sdk.Execution{Cost: "light"},

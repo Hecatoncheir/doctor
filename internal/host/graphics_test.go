@@ -102,3 +102,19 @@ func TestGraphicsParsers(t *testing.T) {
 		t.Fatal("X11")
 	}
 }
+
+func TestLocalSession(t *testing.T) {
+	const session = "User=1000\nClass=user\nRemote=no\nActive=yes\nType=wayland"
+	x11 := strings.Replace(session, "wayland", "x11", 1)
+	for data, want := range map[string]string{
+		session: "wayland", x11: "x11", session + "\n\n" + x11: "",
+		strings.Replace(session, "1000", "42", 1):              "",
+		strings.Replace(session, "Active=yes", "Active=no", 1): "",
+		strings.Replace(session, "Remote=no", "Remote=yes", 1): "",
+		"": "", strings.Replace(session, "Class=user", "Class=greeter", 1): "",
+	} {
+		if got := localSession(data, "1000"); got != want {
+			t.Errorf("%q: %q", data, got)
+		}
+	}
+}

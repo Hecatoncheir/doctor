@@ -9,7 +9,7 @@ import (
 
 func main() {
 	sdk.Register(sdk.Check{
-		ID: "storage.smart", Name: "SMART дисков SATA", Version: "1.0.0", Category: "storage",
+		ID: "storage.smart", Name: "SMART дисков SATA", Version: "1.1.0", Category: "storage",
 		Platforms: []string{"linux"}, Requires: []string{"storage.smart"}, Profiles: []string{"storage", "hardware"},
 		Monitoring: &sdk.Monitoring{Supported: true, Interval: 1800},
 		Execution:  &sdk.Execution{Cost: "periodic"},
@@ -23,11 +23,13 @@ func main() {
 			"ok":            "No SMART warnings",
 			"warn":          "Review SMART attributes",
 			"critical":      "SMART failure",
-			"permission":    "No permission to read SMART",
-			"invalid":       "Invalid SMART response",
-			"timeout":       "SMART read timed out",
-			"power":         "Cannot determine power state",
-			"partial":       "Incomplete data",
+			"tool_missing":  "smartctl is missing. Install smartmontools",
+			"read":          "SMART read failed. Check drive support in smartctl",
+			"permission":    "SMART access denied. Check read permissions for /dev/{0}",
+			"invalid":       "Invalid SMART data. Check smartctl JSON support",
+			"timeout":       "SMART read timed out. Retry when the drive is idle",
+			"power":         "Unknown power state. Retry when the drive is active",
+			"partial":       "Incomplete data. Check which fields smartctl reports",
 			"reallocated":   "Reallocated sectors",
 			"pending":       "Pending sectors",
 			"uncorrectable": "Offline uncorrectable",
@@ -100,18 +102,20 @@ func summary(in sdk.Input, level int) sdk.Result {
 	}
 }
 
-func accessError(in sdk.Input, code string) string {
+func accessError(in sdk.Input, code, device string) string {
 	switch code {
 	case "timeout":
-		return in.Text("timeout", "Истекло время чтения SMART")
+		return in.Text("timeout", "Истекло время чтения SMART. Повторите проверку при низкой нагрузке")
+	case "missing_tool":
+		return in.Text("tool_missing", "Утилита smartctl не найдена. Установите smartmontools")
 	case "permission":
-		return in.Text("permission", "Нет прав на чтение SMART")
+		return in.Text("permission", "Нет прав на чтение SMART. Проверьте доступ к /dev/{0}", device)
 	case "invalid":
-		return in.Text("invalid", "Некорректный ответ SMART")
+		return in.Text("invalid", "Некорректный ответ SMART. Проверьте поддержку JSON в smartctl")
 	case "power_unknown":
-		return in.Text("power", "Не удалось определить режим питания")
+		return in.Text("power", "Режим питания неизвестен. Повторите проверку после пробуждения диска")
 	default:
-		return in.Text("missing", "Нет данных SMART")
+		return in.Text("read", "Не удалось прочитать SMART. Проверьте поддержку диска в smartctl")
 	}
 }
 
@@ -120,14 +124,14 @@ func assess(in sdk.Input, v sdk.ATAHealth) (int, string, []sdk.Metric) {
 		return sleep, in.Text("sleep", "Режим ожидания"), nil
 	}
 	if v.Error != "" {
-		return unknown, accessError(in, v.Error), nil
+		return unknown, accessError(in, v.Error, v.Device), nil
 	}
 	level := normal
 	var fields []string
 	var metrics []sdk.Metric
 	if v.Passed == nil || v.ExitCode&7 != 0 {
 		level = unknown
-		fields = append(fields, in.Text("partial", "Неполные данные"))
+		fields = append(fields, in.Text("partial", "Неполные данные. Проверьте доступные поля в отчёте smartctl"))
 	}
 	if v.ExitCode&0xe0 != 0 {
 		level = warning

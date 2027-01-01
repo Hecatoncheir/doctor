@@ -82,3 +82,18 @@ func TestLargeNeedsExplicitRun(t *testing.T) {
 		t.Fatal("отказ для heavy")
 	}
 }
+
+func TestSwapDevices(t *testing.T) {
+	const device = "/dev/zram0 partition 200 100 100\n"
+	if v := onlyZRAM(device); v == nil || !*v {
+		t.Fatal(v)
+	}
+	for _, data := range []string{device + "/swap file 300 50 0", "/dev/sda1 partition 200 90 2", "/dev/zramA partition 200 100 100"} {
+		if v := onlyZRAM(data); v == nil || *v {
+			t.Fatal(data)
+		}
+	}
+	if onlyZRAM("Filename Type Size Used Priority") != nil || onlyZRAM("broken") != nil {
+		t.Fatal("неполные данные")
+	}
+}

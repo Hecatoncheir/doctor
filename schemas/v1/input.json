@@ -31,9 +31,12 @@
           "source":{"type":"string"},"outputs":{"$ref":"#/$defs/strings"}
         }},
         "graphics.session":{"type":"string"},
+        "graphics.display":{"type":"object","required":["x11","wayland"],"properties":{
+          "x11":{"type":"boolean"},"wayland":{"type":"boolean"}
+        }},
         "graphics.opengl":{"$ref":"#/$defs/strings"},
         "graphics.vulkan":{"type":"object","required":["icds","devices"],"properties":{
-          "icds":{"$ref":"#/$defs/strings"},"devices":{"$ref":"#/$defs/strings"}
+          "error":{"type":"string"},"icds":{"$ref":"#/$defs/strings"},"devices":{"$ref":"#/$defs/strings"}
         }},
         "cpu.governor":{"$ref":"#/$defs/cpuValues"},
         "cpu.throttling":{"$ref":"#/$defs/cpuValues"},
@@ -54,6 +57,7 @@
         "storage.deleted":{"$ref":"#/$defs/diskUsage"},
         "storage.large":{"$ref":"#/$defs/diskUsage"},
         "memory.swap":{"allOf":[{"$ref":"#/$defs/capacity"}],"properties":{
+          "ram":{"$ref":"#/$defs/capacity"},"zram_only":{"type":"boolean"},
           "in":{"type":"integer","minimum":0},"out":{"type":"integer","minimum":0},"seconds":{"type":"number","minimum":0}
         }},
         "memory.zram":{"type":"array","items":{"type":"object","required":["device","size","original","compressed","allocated"],"properties":{
@@ -123,11 +127,13 @@
     }
   },
   "$defs": {
+    "diskItem":{"type":"object","required":["label","bytes"],"properties":{
+      "label":{"type":"string"},"bytes":{"type":"integer","minimum":0}
+    }},
     "diskUsage":{"type":"object","required":["bytes","count","skipped","largest"],"properties":{
       "bytes":{"type":"integer","minimum":0},"count":{"type":"integer","minimum":0},"skipped":{"type":"integer","minimum":0},
-      "largest":{"type":"array","maxItems":10,"items":{"type":"object","required":["label","bytes"],"properties":{
-        "label":{"type":"string"},"bytes":{"type":"integer","minimum":0}
-      }}}
+      "largest":{"type":"array","maxItems":10,"items":{"$ref":"#/$defs/diskItem"}},
+      "nested":{"type":"array","maxItems":30,"items":{"$ref":"#/$defs/diskItem"}}
     }},
     "disks":{"type":"object","additionalProperties":{"type":"object","required":["reads","read_sectors","read_ms","writes","write_sectors","write_ms"],"properties":{
       "reads":{"type":"integer","minimum":0},"read_sectors":{"type":"integer","minimum":0},"read_ms":{"type":"integer","minimum":0},
@@ -146,7 +152,8 @@
       "type":"object", "required":["chip","label","celsius"],
       "properties":{
         "chip":{"type":"string"}, "device":{"type":"string"},
-        "label":{"type":"string"}, "celsius":{"type":"number"}
+        "label":{"type":"string"}, "celsius":{"type":"number"},
+        "max":{"type":"number"}, "critical":{"type":"number"}
       }
     },
     "controller": {

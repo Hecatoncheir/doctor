@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -14,6 +13,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/Hecatoncheir/doctor/internal/facts"
 	p "github.com/Hecatoncheir/doctor/sdk/protocol"
 	"golang.org/x/sys/unix"
 )
@@ -100,14 +100,14 @@ func countDeleted(r *p.DiskUsage, dir, pid string, fds []os.DirEntry, devices ma
 }
 
 // Полный обход доступен только для явного запуска тяжёлой проверки.
-func largeDirs(ctx context.Context) (p.DiskUsage, error) {
+func largeDirs(ctx context.Context) (facts.DiskUsage, error) {
 	home, err := os.UserHomeDir()
 	if err != nil || !filepath.IsAbs(home) || filepath.Clean(home) == "/" {
-		return p.DiskUsage{}, fmt.Errorf("домашний каталог недоступен")
+		return facts.DiskUsage{}, fmt.Errorf("домашний каталог недоступен")
 	}
 	mounts, err := os.ReadFile("/proc/self/mountinfo")
 	if err != nil {
-		return p.DiskUsage{}, err
+		return facts.DiskUsage{}, err
 	}
 	boundaries := map[string]bool{}
 	for line := range strings.Lines(string(mounts)) {
@@ -120,65 +120,108 @@ func largeDirs(ctx context.Context) (p.DiskUsage, error) {
 	return directorySizes(ctx, home, boundaries)
 }
 
-func directorySizes(ctx context.Context, root string, boundaries map[string]bool) (p.DiskUsage, error) {
-	r := p.DiskUsage{Largest: []p.DiskItem{}}
-	entries, err := os.ReadDir(root)
+// Для каждого из первых четырёх уровней сохраняются только десять лидеров.
+// Размер каждой папки уже включает всё её поддерево.
+type directoryScan struct {
+	boundaries map[string]bool
+	seen       map[inode]bool
+	top        [4][]p.DiskItem
+	result     facts.DiskUsage
+}
+
+func directorySizes(ctx context.Context, root string, boundaries map[string]bool) (facts.DiskUsage, error) {
+	scan := directoryScan{boundaries: boundaries, seen: map[inode]bool{}}
+	size, err := scan.walk(ctx, root, "~", 0)
 	if err != nil {
-		return r, fmt.Errorf("не удалось прочитать домашний каталог")
+		return facts.DiskUsage{}, err
 	}
-	seen := map[inode]bool{}
-	for _, e := range entries {
-		if !e.IsDir() {
+	scan.result.Bytes = size
+	scan.result.Largest = append([]p.DiskItem{}, scan.top[0]...)
+	for _, items := range scan.top[1:] {
+		scan.result.Nested = append(scan.result.Nested, items...)
+	}
+	return scan.result, nil
+}
+
+func (s *directoryScan) walk(ctx context.Context, path, label string, depth int) (uint64, error) {
+	if err := ctx.Err(); err != nil {
+		return 0, err
+	}
+	entries, err := os.ReadDir(path)
+	if err != nil {
+		if depth == 0 {
+			return 0, fmt.Errorf("не удалось прочитать домашний каталог")
+		}
+		s.result.Skipped++
+		return 0, nil
+	}
+	var total uint64
+	for _, entry := range entries {
+		if err := ctx.Err(); err != nil {
+			return 0, err
+		}
+		if entry.Type()&os.ModeSymlink != 0 || depth == 0 && !entry.IsDir() {
 			continue
 		}
-		path := filepath.Join(root, e.Name())
-		var size uint64
-		err = filepath.WalkDir(path, func(name string, d fs.DirEntry, err error) error {
-			if ctx.Err() != nil {
-				return ctx.Err()
-			}
-			if err != nil {
-				r.Skipped++
-				return nil
-			}
-			if boundaries[name] && d.IsDir() {
-				return filepath.SkipDir
-			}
-			if d.Type()&os.ModeSymlink != 0 {
-				return nil
-			}
-			info, err := d.Info()
-			if err != nil {
-				r.Skipped++
-				return nil
-			}
-			st := info.Sys().(*syscall.Stat_t)
-			if !info.IsDir() && st.Nlink > 1 {
-				id := inode{st.Dev, st.Ino}
-				if seen[id] {
-					return nil
-				}
-				seen[id] = true
-			}
-			size += uint64(st.Blocks) * 512
-			return nil
-		})
+		size, err := s.entrySize(ctx, path, label, depth, entry)
 		if err != nil {
-			return r, err
+			return 0, err
 		}
-		if boundaries[path] {
-			continue
-		}
-		label := strings.Map(func(c rune) rune {
-			if !unicode.IsPrint(c) {
-				return '?'
-			}
-			return c
-		}, e.Name())
-		r.Largest = append(r.Largest, p.DiskItem{Label: "~/" + label, Bytes: size})
-		r.Bytes += size
-		r.Count++
+		total += size
 	}
-	r.Largest = diskTop(r.Largest)
-	return r, nil
+	return total, nil
+}
+
+func (s *directoryScan) entrySize(ctx context.Context, path, label string, depth int, entry os.DirEntry) (uint64, error) {
+	child := filepath.Join(path, entry.Name())
+	if s.boundaries[child] {
+		return 0, nil
+	}
+	size := s.blocks(entry)
+	if !entry.IsDir() {
+		return size, nil
+	}
+	if depth < len(s.top) {
+		label += "/" + entry.Name()
+	}
+	subtotal, err := s.walk(ctx, child, label, depth+1)
+	if err != nil {
+		return 0, err
+	}
+	size += subtotal
+	s.record(depth, label, size)
+	return size, nil
+}
+
+func (s *directoryScan) record(depth int, label string, size uint64) {
+	if depth >= len(s.top) {
+		return
+	}
+	if depth == 0 {
+		s.result.Count++
+	}
+	label = strings.Map(func(c rune) rune {
+		if !unicode.IsPrint(c) {
+			return '?'
+		}
+		return c
+	}, label)
+	s.top[depth] = diskTop(append(s.top[depth], p.DiskItem{Label: label, Bytes: size}))
+}
+
+func (s *directoryScan) blocks(entry os.DirEntry) uint64 {
+	info, err := entry.Info()
+	if err != nil {
+		s.result.Skipped++
+		return 0
+	}
+	st := info.Sys().(*syscall.Stat_t)
+	if !info.IsDir() && st.Nlink > 1 {
+		id := inode{st.Dev, st.Ino}
+		if s.seen[id] {
+			return 0
+		}
+		s.seen[id] = true
+	}
+	return uint64(st.Blocks) * 512
 }

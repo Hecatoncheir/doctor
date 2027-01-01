@@ -2,11 +2,15 @@ package host
 
 import (
 	"context"
+	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 
+	"github.com/Hecatoncheir/doctor/internal/facts"
 	p "github.com/Hecatoncheir/doctor/sdk/protocol"
 )
 
@@ -22,6 +26,49 @@ func sessionType() string {
 		return "x11"
 	}
 	return ""
+}
+
+// Для MCP без окружения рабочего стола определяем только тип сеанса.
+// Дисплей и данные авторизации не заимствуем у других процессов.
+func graphicsSession(ctx context.Context) string {
+	if kind := sessionType(); kind != "" {
+		return kind
+	}
+	uid := strconv.Itoa(os.Getuid())
+	list, err := run(ctx, "loginctl", "show-user", uid, "-p", "Sessions", "--value")
+	ids := strings.Fields(string(list))
+	if err != nil || len(ids) == 0 {
+		return ""
+	}
+	args := []string{"show-session", "-p", "Type", "-p", "User", "-p", "Remote", "-p", "Active", "-p", "Class", "--"}
+	data, err := run(ctx, "loginctl", append(args, ids...)...)
+	if err != nil {
+		return ""
+	}
+	return localSession(string(data), uid)
+}
+
+func localSession(data, uid string) string {
+	var result string
+	for block := range strings.SplitSeq(data, "\n\n") {
+		props := map[string]string{}
+		for line := range strings.Lines(block) {
+			key, value, _ := strings.Cut(strings.TrimSpace(line), "=")
+			props[key] = value
+		}
+		if props["User"] != uid || props["Remote"] != "no" || props["Class"] != "user" || props["Active"] != "yes" {
+			continue
+		}
+		kind := props["Type"]
+		if kind != "wayland" && kind != "x11" {
+			continue
+		}
+		if result != "" {
+			return ""
+		}
+		result = kind
+	}
+	return result
 }
 
 func displays(ctx context.Context) p.Displays {
@@ -75,8 +122,8 @@ func activeModes(data string) []string {
 	return modes
 }
 
-func vulkan(ctx context.Context) p.Vulkan {
-	v := p.Vulkan{ICDs: []string{}, Devices: []string{}}
+func vulkan(ctx context.Context) facts.Vulkan {
+	v := facts.Vulkan{Vulkan: p.Vulkan{ICDs: []string{}, Devices: []string{}}}
 	for _, dir := range []string{"/etc/vulkan/icd.d", "/usr/share/vulkan/icd.d"} {
 		files, _ := filepath.Glob(dir + "/*.json")
 		for _, path := range files {
@@ -85,6 +132,10 @@ func vulkan(ctx context.Context) p.Vulkan {
 	}
 	if data, err := run(ctx, "vulkaninfo", "--summary"); err == nil {
 		v.Devices = fieldValues(string(data), "deviceName")
+	} else if errors.Is(err, exec.ErrNotFound) {
+		v.Error = "missing"
+	} else {
+		v.Error = "query"
 	}
 	return v
 }

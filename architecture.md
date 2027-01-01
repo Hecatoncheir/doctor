@@ -34,6 +34,8 @@ CLI / TUI / MCP      (позже GUI, служба)
 
 Внутри репозитория `go.work` подключает оба модуля. При `GOWORK=off` приложение использует опубликованную версию SDK из корневого `go.mod`. Команда `make test` отдельно запускает тесты вложенного модуля с `GOWORK=off`, чтобы обнаружить случайные зависимости от ядра.
 
+Необязательные поля, добавленные после SDK v0.2.0, описаны в `schemas/v1/input.json`. Типы в `internal/facts` встраивают опубликованные структуры SDK. Сторонний модуль может читать новые поля через собственную структуру и `sdk.Fact[T]`. Старые модули продолжают читать прежние поля.
+
 ### Выпуск SDK
 
 1. Проверить `make test vet`, совместимость операций describe и check и сборку WASI. Проверить из каталога SDK командой `GOWORK=off go list -m all`, что есть только сам SDK.
@@ -162,23 +164,24 @@ Enter передаёт точный ID координатору. Он стави
 | `gpu.telemetry` | Массив GPUReading | Загрузка в процентах, память в байтах, температура в °C, мощность в ваттах. Для reasons значение null означает отсутствие счётчика, пустой список — нет активных причин |
 | `gpu.processes` | Массив VRAMProcess | Адрес PCI, PID и занятые байты VRAM из nvidia-smi |
 | `graphics.events` | GraphicsEvents или null | Только количества Xid по кодам, тайм-аутов flip и других событий DRM из последних 5000 доступных сообщений ядра текущей загрузки |
-| `graphics.session`, `graphics.displays` | Строка и объект Displays | Тип сеанса, источник режимов и список выходов. Имена сокетов и адреса дисплеев не передаются |
-| `graphics.opengl`, `graphics.vulkan` | Массив строк и объект Vulkan | Имена рендереров из glxinfo -B, устройств из vulkaninfo --summary и системных JSON-файлов ICD |
+| `graphics.session`, `graphics.displays` | Строка и объект Displays | Тип сеанса из окружения или единственного активного локального графического сеанса пользователя в logind, источник режимов и список выходов |
+| `graphics.display` | Объект с логическими полями `x11` и `wayland` | Наличие DISPLAY и WAYLAND_DISPLAY в окружении Doctor. Имена сокетов и адреса дисплеев не передаются |
+| `graphics.opengl`, `graphics.vulkan` | Массив строк и объект Vulkan | Имена рендереров из glxinfo -B, устройств из vulkaninfo --summary и системных JSON-файлов ICD. Поле `error` различает отсутствие vulkaninfo (`missing`) и сбой вызова (`query`) |
 | `storage.mounts` | Массив Mount | Номер устройства, путь, тип, режим только для чтения, пары total/available для байтов и inode |
 | `storage.io` | DiskSample | Два набора счётчиков чтения и записи по дискам и длительность замера в секундах |
 | `storage.space` | Объект `total`, `available` | statfs для / или GetDiskFreeSpaceEx для системного диска Windows. Свободное место считается для текущего пользователя |
 | `system.memory` | Memory | MemTotal и MemAvailable, отдельно Cached, Buffers и SReclaimable в байтах. Значения кеша не вычитаются повторно |
-| `memory.swap` | Swap | SwapTotal и SwapFree, изменения [pswpin и pswpout](https://man7.org/linux/man-pages/man5/proc_vmstat.5.html) за измеренный интервал с пересчётом страниц в байты |
+| `memory.swap` | Swap | SwapTotal и SwapFree, изменения [pswpin и pswpout](https://man7.org/linux/man-pages/man5/proc_vmstat.5.html) за измеренный интервал с пересчётом страниц в байты. Необязательные поля `ram` (Capacity) и `zram_only` из /proc/swaps |
 | `memory.zram` | Массив ZRAM | Размер устройства, алгоритм и первые три поля [mm_stat](https://docs.kernel.org/admin-guide/blockdev/zram.html) |
 | `memory.oom` | OOM | oom_kill из vmstat и число сообщений о завершении процессов в общей выборке ядра. Счётчики не суммируются |
 | `memory.ecc` | Массив ECC | ce_count и ue_count по контроллерам EDAC |
 | `memory.modules` | Массив DIMM | Числовые поля [SMBIOS Type 17](https://github.com/mirror/dmidecode/blob/master/dmidecode.c) из sysfs. Строки с серийными номерами не передаются |
 | `memory.growth` | Growth | Внутри Schedule хранится пять снимков с промежутком от 30 секунд. Хост сверяет PID, время запуска и имя. Порог роста задаёт WASM |
 | `storage.deleted` | DiskUsage | Сумма st_blocks × 512 у открытых файлов без ссылок в /proc/PID/fd на локальных устройствах. Повторные дескрипторы одного inode учитываются один раз |
-| `storage.large` | DiskUsage | Десять крупнейших каталогов первого уровня домашней папки. Каталог модулей и поставщик данных требуют execution.cost = heavy, приложение допускает запуск только по точному ID |
+| `storage.large` | DiskUsage | До десяти крупнейших каталогов на уровень. Поле `largest` содержит первый уровень, `nested` — уровни 2–4. Размеры считаются за один обход всего дерева, родительские суммы включают дочерние. Каталог модулей и поставщик данных требуют execution.cost = heavy, приложение допускает запуск только по точному ID |
 | `system.failed` | Массив строк | Имена системных служб в состоянии failed по данным systemctl |
 | `packages.arch` | Объект `code`, `yay` | Код выхода pacman -Dk и строка версии yay, если она доступна |
-| `hardware.sensors` | Массив объектов `chip`, `label`, `celsius`, необязательное `device` | Только входные показания температуры. Для NVMe хост связывает имя чипа с моделью по адресу PCI в sysfs |
+| `hardware.sensors` | Массив объектов `chip`, `label`, `celsius`, необязательные `device`, `max` и `critical` | Для каждого tempN_input читаются только соответствующие tempN_max и tempN_crit. Для NVMe хост связывает имя чипа с моделью по адресу PCI в sysfs |
 | `storage.nvme.smart` | Массив NVMeHealth | Состояние, температура и пороги hwmon в °C из sysfs. Отдельно передаются SMART из nvme-cli или код ошибки |
 | `storage.smart` | Массив ATAHealth | Только устройства libata. Из smartctl передаются статус, код выхода, температура и атрибуты 5, 197, 198, 199. Идентификаторы производителя и полный ответ не передаются |
 | `storage.trim` | Trim | Размер discard_max_bytes, режим монтирования и свойства fstrim.timer и fstrim.service из systemctl show. Для разделов очередь читается у родительского устройства |

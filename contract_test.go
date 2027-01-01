@@ -102,6 +102,10 @@ func TestHardwareWASM(t *testing.T) {
 		{"[]", "SKIP", "не обнаружены"},
 		{"[" + normal + "]", "PASS", "износ 2%"},
 		{"[" + normal + "," + denied + "]", "UNKNOWN", "нет прав"},
+		{`[{"controller":"nvme0","error":"permission"},{"controller":"nvme1","smart":{"critical_warning":1}}]`, "CRITICAL", "/dev/nvme0"},
+		{`[{"controller":"nvme0","error":"timeout"}]`, "UNKNOWN", "низкой нагрузке"},
+		{`[{"controller":"nvme0","error":"invalid"}]`, "UNKNOWN", "JSON"},
+		{`[{"controller":"nvme0","error":"missing_tool"}]`, "UNKNOWN", "nvme-cli"},
 		{`[{"controller":"nvme0","smart":{"critical_warning":0}}]`, "UNKNOWN", "неполные"},
 		{`[{"controller":"nvme0","smart":{"critical_warning":4}}]`, "CRITICAL", "0x04"},
 		{`[{"controller":"nvme0","smart":{"media_errors":10}}]`, "WARN", "ошибок носителя 10"},
@@ -110,6 +114,10 @@ func TestHardwareWASM(t *testing.T) {
 	} {
 		check("storage.nvme", "storage.nvme.smart", test.data, test.status, test.fragment)
 	}
+	check("hardware.sensors", "hardware.sensors", `[{"chip":"nvme-pci-0100","label":"A","celsius":80,"max":65261.85}]`, "WARN", "ориентир Doctor")
+	check("hardware.sensors", "hardware.sensors", `[{"chip":"nvme-pci-0100","label":"A","celsius":79,"max":79}]`, "WARN", "порог датчика")
+	check("hardware.sensors", "hardware.sensors", `[{"chip":"nvme-pci-0100","label":"A","celsius":82,"max":85}]`, "INFO", "Максимум")
+	check("hardware.sensors", "hardware.sensors", `[{"chip":"nvme-pci-0100","label":"A","celsius":88},{"chip":"nvme-pci-0200","label":"B","celsius":82,"critical":82},{"chip":"cpu","label":"CPU","celsius":92}]`, "FAIL", "критический порог")
 	check("hardware.sensors", "hardware.sensors", "[]", "UNKNOWN", "Нет показаний")
 	check("hardware.sensors", "hardware.sensors", `[{"chip":"foo","label":"A","celsius":43},{"chip":"bar","device":"SSD","label":"B","celsius":82}]`, "INFO", "Максимум 82.0 °C · SSD (bar) · B")
 }

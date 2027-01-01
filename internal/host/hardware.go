@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Hecatoncheir/doctor/internal/facts"
 	p "github.com/Hecatoncheir/doctor/sdk/protocol"
 )
 
@@ -56,35 +57,50 @@ func temperatures(ctx context.Context, name string) (any, error) {
 
 var inputKey = regexp.MustCompile("^temp[0-9]+_input$")
 
-func parseSensors(data []byte, models map[string]string) ([]p.Temperature, error) {
+func parseSensors(data []byte, models map[string]string) ([]facts.Temperature, error) {
 	var chips map[string]map[string]json.RawMessage
 	if err := json.Unmarshal(data, &chips); err != nil {
 		return nil, err
 	}
-	readings := []p.Temperature{}
+	readings := []facts.Temperature{}
 	for chip, sensors := range chips {
 		for label, raw := range sensors {
 			for _, v := range temperatureInputs(raw) {
-				readings = append(readings, p.Temperature{Chip: chip, Device: models[chip], Label: label, Celsius: v})
+				v.Chip, v.Device, v.Label = chip, models[chip], label
+				readings = append(readings, v)
 			}
 		}
 	}
-	slices.SortFunc(readings, func(a, b p.Temperature) int {
+	slices.SortFunc(readings, func(a, b facts.Temperature) int {
 		return cmp.Or(cmp.Compare(a.Chip, b.Chip), cmp.Compare(a.Label, b.Label), cmp.Compare(a.Celsius, b.Celsius))
 	})
 	return readings, nil
 }
 
-func temperatureInputs(raw json.RawMessage) []float64 {
+func temperatureInputs(raw json.RawMessage) []facts.Temperature {
 	var fields map[string]json.RawMessage
 	if json.Unmarshal(raw, &fields) != nil {
 		return nil
 	}
-	var values []float64
-	for key, field := range fields {
-		var v *float64
-		if inputKey.MatchString(key) && json.Unmarshal(field, &v) == nil && v != nil {
-			values = append(values, *v)
+	number := func(key string) *float64 {
+		var n *float64
+		if json.Unmarshal(fields[key], &n) != nil {
+			return nil
+		}
+		return n
+	}
+	var values []facts.Temperature
+	for key := range fields {
+		if !inputKey.MatchString(key) {
+			continue
+		}
+		if v := number(key); v != nil {
+			prefix := strings.TrimSuffix(key, "_input")
+			values = append(values, facts.Temperature{
+				Temperature: p.Temperature{Celsius: *v},
+				Max:         number(prefix + "_max"),
+				Critical:    number(prefix + "_crit"),
+			})
 		}
 	}
 	return values
@@ -142,6 +158,9 @@ func readSMART(ctx context.Context, path string) (*p.SMART, string) {
 		if err == nil {
 			return decodeSMART(data)
 		}
+		if errors.Is(err, exec.ErrNotFound) {
+			return nil, "missing_tool"
+		}
 		var exit *exec.ExitError
 		if errors.As(err, &exit) {
 			data = append(data, exit.Stderr...)
@@ -163,6 +182,9 @@ func decodeSMART(data []byte) (*p.SMART, string) {
 		return nil, "permission"
 	}
 	if json.Unmarshal(data, &log) != nil {
+		return nil, "invalid"
+	}
+	if log.Warning == nil && log.Used == nil && log.Spare == nil && log.Threshold == nil && log.MediaErrors == nil {
 		return nil, "invalid"
 	}
 	if log.MediaErrors != nil && !digits.MatchString(log.MediaErrors.String()) {

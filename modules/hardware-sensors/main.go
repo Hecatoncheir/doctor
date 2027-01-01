@@ -2,7 +2,9 @@ package main
 
 import (
 	"fmt"
+	"strings"
 
+	"github.com/Hecatoncheir/doctor/internal/facts"
 	"github.com/Hecatoncheir/doctor/sdk"
 )
 
@@ -14,12 +16,15 @@ func main() {
 			"name":         "Temperature sensors",
 			"tool.sensors": "Read temperature sensors",
 			"empty":        "No temperature readings",
+			"critical":     "critical sensor limit",
+			"limit":        "sensor limit",
+			"estimate":     "Doctor advisory threshold",
 			"peak":         "Maximum {0} \u00b7 total {1}",
 		}},
 		Run:       check,
 		ID:        "hardware.sensors",
 		Name:      "Датчики температуры",
-		Version:   "1.2.0",
+		Version:   "1.3.0",
 		Platforms: []string{"linux"},
 		Requires:  []string{"hardware.sensors"},
 		Tools: []sdk.Tool{{
@@ -30,7 +35,7 @@ func main() {
 	})
 }
 
-func reading(t sdk.Temperature) string {
+func reading(t facts.Temperature) string {
 	device := t.Chip
 	if t.Device != "" {
 		device = t.Device + " (" + t.Chip + ")"
@@ -38,20 +43,59 @@ func reading(t sdk.Temperature) string {
 	return fmt.Sprintf("%.1f °C · %s · %s", t.Celsius, device, t.Label)
 }
 
+const advisoryLimit = 80
+
+// Для отдельных датчиков NVMe встречаются фиктивные пределы выше 65000 °C.
+func validLimit(limit *float64) bool {
+	return limit != nil && *limit > 0 && *limit <= 200
+}
+
+func assess(in sdk.Input, t facts.Temperature) sdk.Result {
+	if !strings.HasPrefix(t.Chip, "nvme-") {
+		return sdk.Info("")
+	}
+	alert := func(label string, limit float64) string {
+		return fmt.Sprintf("%s · %s %.2f °C", reading(t), label, limit)
+	}
+	switch {
+	case validLimit(t.Critical) && t.Celsius >= *t.Critical:
+		return sdk.Fail(alert(in.Text("critical", "критический порог датчика"), *t.Critical))
+	case validLimit(t.Max) && t.Celsius >= *t.Max:
+		return sdk.Warn(alert(in.Text("limit", "порог датчика"), *t.Max))
+	case !validLimit(t.Max) && t.Celsius >= advisoryLimit:
+		return sdk.Warn(alert(in.Text("estimate", "ориентир Doctor"), advisoryLimit))
+	}
+	return sdk.Info("")
+}
+
 func check(in sdk.Input) sdk.Result {
-	values, err := sdk.Fact[[]sdk.Temperature](in, "hardware.sensors")
+	values, err := sdk.Fact[[]facts.Temperature](in, "hardware.sensors")
 	if err != nil || len(values) == 0 {
 		return sdk.Unknown(in.Text("empty", "Нет показаний температуры"))
 	}
 	peak := values[0]
+	worst := sdk.Info("")
 	details := make([]string, 0, len(values))
 	for _, v := range values {
 		if v.Celsius > peak.Celsius {
 			peak = v
 		}
-		details = append(details, reading(v))
+		alert := assess(in, v)
+		if alert.Status == "INFO" {
+			details = append(details, reading(v))
+			continue
+		}
+		details = append(details, alert.Status+" · "+alert.Message)
+		if worst.Status == "INFO" || alert.Status == "FAIL" {
+			worst = alert
+		}
 	}
-	result := sdk.Info(in.Text("peak", "Максимум {0} · всего {1}", reading(peak), fmt.Sprint(len(values))))
-	result.Details = details
-	return result
+	summary := in.Text("peak", "Максимум {0} · всего {1}", reading(peak), fmt.Sprint(len(values)))
+	if worst.Status == "INFO" {
+		worst.Message = summary
+	} else {
+		details = append([]string{summary}, details...)
+	}
+	worst.Details = details
+	return worst
 }

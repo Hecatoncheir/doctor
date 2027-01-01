@@ -56,6 +56,9 @@ func TestGraphicsWASM(t *testing.T) {
 		run(id, `{"graphics.events":{"xid":{},"flip":0,"other":0}}`, "PASS", "")
 		run(id, `{"graphics.events":null}`, "UNKNOWN", "")
 	}
+	run("graphics.opengl", `{"graphics.opengl":[],"graphics.display":{"x11":false,"wayland":true}}`, "UNKNOWN", "DISPLAY")
+	run("graphics.vulkan", `{"graphics.vulkan":{"icds":[],"devices":[],"error":"missing"}}`, "UNKNOWN", "vulkan-tools")
+	run("graphics.vulkan", `{"graphics.vulkan":{"icds":[],"devices":[],"error":"query"},"graphics.display":{"x11":false,"wayland":false}}`, "UNKNOWN", "WAYLAND_DISPLAY")
 	run("graphics.session", `{"graphics.session":"wayland"}`, "INFO", "Wayland")
 	run("graphics.displays", `{"graphics.displays":{"source":"XWayland","outputs":["DP-1"]}}`, "INFO", "DP-1")
 	run("graphics.vulkan", `{"graphics.vulkan":{"icds":["amd.json"],"devices":["AMD"]}}`, "INFO", "AMD")

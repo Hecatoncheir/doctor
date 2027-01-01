@@ -57,6 +57,8 @@ func readATA(ctx context.Context, v *p.ATAHealth) {
 	}
 	var exit *exec.ExitError
 	switch {
+	case errors.Is(err, exec.ErrNotFound):
+		v.Error = "missing_tool"
 	case errors.Is(err, os.ErrPermission) || denied(string(data)):
 		v.Error = "permission"
 	case err == nil:

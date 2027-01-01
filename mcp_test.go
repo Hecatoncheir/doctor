@@ -2,6 +2,10 @@ package main
 
 import (
 	"context"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
 	"testing"
 	"time"
 
@@ -92,5 +96,22 @@ func TestMCP(t *testing.T) {
 	r := call("doctor_check", map[string]any{"target": "@storage"})
 	if len(r["results"].([]any)) == 0 {
 		t.Fatal("нет результатов по профилю")
+	}
+
+	if runtime.GOOS == "linux" && len(list["modules"].([]any)) > 0 {
+		home := t.TempDir()
+		t.Setenv("HOME", home)
+		if err := os.MkdirAll(filepath.Join(home, "one", "two", "three"), 0700); err != nil {
+			t.Fatal(err)
+		}
+		report := call("doctor_check", map[string]any{"target": "storage.large"})
+		rows := report["results"].([]any)
+		if len(rows) != 1 {
+			t.Fatal(report)
+		}
+		details := rows[0].(map[string]any)["details"].([]any)
+		if !strings.Contains(details[len(details)-1].(string), "~/one/two/three") {
+			t.Fatal(details)
+		}
 	}
 }

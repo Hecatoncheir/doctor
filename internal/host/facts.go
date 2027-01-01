@@ -58,7 +58,7 @@ func Known(name string) bool {
 		return true
 	case "storage.deleted", "storage.large", "storage.btrfs", "storage.snapshots", "storage.fstab", "storage.errors", "storage.smart", "storage.trim", "storage.mounts", "storage.io",
 		"gpu.devices", "gpu.telemetry", "gpu.processes",
-		"graphics.events", "graphics.displays", "graphics.session", "graphics.opengl", "graphics.vulkan":
+		"graphics.events", "graphics.display", "graphics.displays", "graphics.session", "graphics.opengl", "graphics.vulkan":
 		return true
 	case "cpu.frequency", "cpu.governor", "cpu.microcode", "cpu.throttling", "system.processes", "cpu.usage", "cpu.load", "system.pressure", "storage.space", "system.memory", "system.failed", "storage.nvme", "packages.arch", "hardware.temperatures", "hardware.sensors", "storage.nvme.smart":
 		return true
@@ -164,12 +164,20 @@ func (s *Sample) read(ctx context.Context, name string) (any, error) {
 	case "storage.fstab":
 		return fstab()
 	case "graphics.session":
-		return sessionType(), nil
+		return graphicsSession(ctx), nil
+	case "graphics.display":
+		return map[string]bool{"x11": os.Getenv("DISPLAY") != "", "wayland": os.Getenv("WAYLAND_DISPLAY") != ""}, nil
 	case "graphics.displays":
 		return displays(ctx), nil
 	case "graphics.opengl":
+		if os.Getenv("DISPLAY") == "" {
+			return []string{}, nil
+		}
 		out, err := run(ctx, "glxinfo", "-B")
-		return fieldValues(string(out), "OpenGL renderer string:"), err
+		if err != nil {
+			return []string{}, nil
+		}
+		return fieldValues(string(out), "OpenGL renderer string:"), nil
 	case "graphics.vulkan":
 		return vulkan(ctx), nil
 	case "cpu.frequency":

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Hecatoncheir/doctor/internal/facts"
 	p "github.com/Hecatoncheir/doctor/sdk/protocol"
 )
 
@@ -76,12 +77,39 @@ func pageDelta(a, b *uint64) *uint64 {
 	return new((*b - *a) * uint64(os.Getpagesize()))
 }
 
-func swap(ctx context.Context, v map[string]uint64) (p.Swap, error) {
+// Настроенное устройство ZRAM может использоваться как файловая система.
+func onlyZRAM(data string) *bool {
+	found := false
+	for line := range strings.Lines(data) {
+		fields := strings.Fields(line)
+		if len(fields) == 0 || fields[0] == "Filename" {
+			continue
+		}
+		if len(fields) != 5 {
+			return nil
+		}
+		id, ok := strings.CutPrefix(fields[0], "/dev/zram")
+		if !ok || !digits.MatchString(id) || fields[1] != "partition" {
+			return new(false)
+		}
+		found = true
+	}
+	if !found {
+		return nil
+	}
+	return new(true)
+}
+
+func swap(ctx context.Context, v map[string]uint64) (facts.Swap, error) {
 	c, err := capacity(v, "SwapTotal", "SwapFree")
-	r := p.Swap{Capacity: c}
+	r := facts.Swap{Swap: p.Swap{Capacity: c}}
 	if err != nil || c.Total == 0 {
 		return r, err
 	}
+	if mem, err := capacity(v, "MemTotal", "MemAvailable"); err == nil && mem.Total > 0 {
+		r.RAM = &mem
+	}
+	r.ZRAMOnly = onlyZRAM(sysValue("/proc", "swaps"))
 	a := vmCounters()
 	start := time.Now()
 	select {
