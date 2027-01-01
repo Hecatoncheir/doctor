@@ -18,14 +18,16 @@ import (
 )
 
 const MaxBytes = 16 << 20
+const maxInput = 1 << 20
 const maxOutput = 64 << 10
 
 type Engine struct{ wazero.Runtime }
 
 type Module struct {
 	p.Manifest
-	code  wazero.CompiledModule
-	entry string
+	code     wazero.CompiledModule
+	entry    string
+	external func() ([]byte, error)
 }
 
 func New(ctx context.Context) (*Engine, error) {
@@ -59,7 +61,7 @@ func (e *Engine) call(ctx context.Context, code wazero.CompiledModule, entry, op
 	if err != nil {
 		return err
 	}
-	if len(data) > 1<<20 {
+	if len(data) > maxInput {
 		return fmt.Errorf("превышен размер входных данных WASM")
 	}
 	var out output
@@ -90,27 +92,27 @@ func (e *Engine) call(ctx context.Context, code wazero.CompiledModule, entry, op
 }
 
 func (e *Engine) Load(ctx context.Context, data []byte) (*Module, error) {
-	if len(data) > MaxBytes {
-		return nil, fmt.Errorf("размер превышает 16 МиБ")
-	}
-	code, err := e.CompileModule(ctx, data)
-	if err != nil {
+	m := &Module{}
+	if err := isolated(ctx, data, "describe", nil, &m.Manifest); err != nil {
 		return nil, err
 	}
-	m := &Module{code: code, entry: "doctor-module"}
-	if code.ExportedFunctions()["_start"] == nil {
-		err = fmt.Errorf("нет экспорта _start")
-	} else {
-		err = e.call(ctx, code, m.entry, "describe", nil, &m.Manifest)
-	}
-	if err == nil {
-		err = validate(m.Manifest)
-	}
-	if err != nil {
-		code.Close(ctx)
+	if err := validate(m.Manifest); err != nil {
 		return nil, err
 	}
+	copyOfData := bytes.Clone(data)
+	m.external = func() ([]byte, error) { return copyOfData, nil }
 	return m, nil
+}
+
+func (e *Engine) execute(ctx context.Context, m *Module, input p.Input, result *p.Result) error {
+	if m.external == nil {
+		return e.call(ctx, m.code, m.entry, "check", input, result)
+	}
+	data, err := m.external()
+	if err != nil {
+		return err
+	}
+	return isolated(ctx, data, "check", input, result)
 }
 
 var idPattern = regexp.MustCompile(`^[a-z][a-z0-9_-]*(\.[a-z][a-z0-9_-]*)+$`)
@@ -156,7 +158,7 @@ func validate(m p.Manifest) error {
 
 func (e *Engine) Check(ctx context.Context, m *Module, input p.Input) p.Result {
 	var r p.Result
-	if err := e.call(ctx, m.code, m.entry, "check", input, &r); err != nil {
+	if err := e.execute(ctx, m, input, &r); err != nil {
 		return p.Result{Status: "ERROR", Message: err.Error()}
 	}
 	switch r.Status {
