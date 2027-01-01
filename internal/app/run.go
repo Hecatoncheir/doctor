@@ -46,6 +46,11 @@ func (a *App) Run(ctx context.Context, filter string) Report {
 	return a.run(ctx, filter, runOptions{})
 }
 
+// RunWithProgress сохраняет семантику разовой проверки и сообщает о готовых строках.
+func (a *App) RunWithProgress(ctx context.Context, filter string, notify func(Report)) Report {
+	return a.run(ctx, filter, runOptions{notify: notify})
+}
+
 // RunForTool ограничивает разовый отчёт модулями с указанной зависимостью.
 func (a *App) RunForTool(ctx context.Context, binary string) Report {
 	if binary == "" {

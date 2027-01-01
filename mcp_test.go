@@ -17,19 +17,19 @@ func TestPlans(t *testing.T) {
 	var s pending
 	count := 0
 	p := plan{Apply: func(context.Context) error { count++; return nil }}
-	token := s.issue(p).Token
+	token := s.issue(t.Context(), p).Token
 	if _, err := s.execute(t.Context(), approval{token, false}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.execute(t.Context(), approval{token, true}); err == nil {
 		t.Fatal("повтор отменённого плана")
 	}
-	token = s.issue(p).Token
+	token = s.issue(t.Context(), p).Token
 	s.expires = time.Now().Add(-time.Minute)
 	if _, err := s.execute(t.Context(), approval{token, true}); err == nil {
 		t.Fatal("просроченный план")
 	}
-	token = s.issue(p).Token
+	token = s.issue(t.Context(), p).Token
 	if _, err := s.execute(t.Context(), approval{token, true}); err != nil {
 		t.Fatal(err)
 	}

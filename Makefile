@@ -48,3 +48,19 @@ test-c: minimal
 	clang --target=wasm32-wasip1 -O2 -nostdlib -c examples/c/check.c -o dist/compat/check.o
 	$(WASM_LD) --no-entry --export=_start dist/compat/check.o -o dist/compat/check.wasm
 	DOCTOR_CHECKS="$(CURDIR)/dist/compat" ./doctor-minimal check example.c --json
+
+.PHONY: desktop-linux desktop-test
+DESKTOP_ARCH = $(if $(filter amd64,$(shell go env GOARCH)),x64,$(shell go env GOARCH))
+DESKTOP_BUNDLE = desktop/build/linux/$(DESKTOP_ARCH)/release/bundle
+
+desktop-linux: builtin/official.wasm
+	cd desktop && flutter build linux --release
+	go build -trimpath -ldflags="$(LDFLAGS)" -o $(DESKTOP_BUNDLE)/doctor .
+
+desktop-test: builtin/official.wasm
+	@set -eu; tmp=$$(mktemp -d); trap 'rm -r "$$tmp"' EXIT; \
+	mkdir -p "$$tmp/config" "$$tmp/checks" "$$tmp/runtime"; chmod 700 "$$tmp/runtime"; \
+	go build -o "$$tmp/doctor" .; \
+	cd desktop; flutter analyze; \
+	XDG_RUNTIME_DIR="$$tmp/runtime" XDG_CONFIG_HOME="$$tmp/config" DOCTOR_CHECKS="$$tmp/checks" \
+	DOCTOR_BIN="$$tmp/doctor" DOCTOR_BRIDGE_TEST=1 flutter test --no-pub

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
+  <title>Doctor</title>
+  <path fill="#118573" d="M13 3h14v2h2v8h8v2h2v15h-2v2h-8v6h-2v2H13v-2h-2v-6H3v-2H1V15h2v-2h8V5h2z"/>
+  <path fill="#58edbc" d="M13 1h14v2h2v8h8v2h2v14h-2v2h-8v6h-2v2H13v-2h-2v-6H3v-2H1V13h2v-2h8V3h2z"/>
+  <path fill="#a2ffe1" d="M13 1h14v2H13zM3 11h10v2H3zM29 11h8v2h-8z"/>
+  <path fill="#082337" d="M11 15h4v6h-4zm14 0h4v6h-4zm-10 7h3v2h4v-2h3v2h-2v2h-6v-2h-2z"/>
+</svg>

@@ -7,6 +7,7 @@
     "background.on": "Enabled",
     "background.off": "Disabled",
     "help.service": "  doctor service                  Local GUI interface",
+    "help.desktop": "  doctor desktop                  Local Flutter service for Linux",
     "background": "Background monitoring",
     "background.help": "Run enabled local monitoring checks every 15 minutes. The first run is silent. Disabling removes the timer, service and last statuses.",
     "help.background": "  doctor background [status|on|off]    Background monitoring",

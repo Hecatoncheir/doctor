@@ -42,7 +42,7 @@ func TestMemoryAndDiskWASM(t *testing.T) {
 	}
 	free := sdk.Capacity{Total: 100, Available: 1}
 	ram := run("system.memory", sdk.Memory{Capacity: free, Cached: new(uint64(99))}, "WARN")
-	if ram.Metrics[0].Value != 99 || len(ram.Metrics) != 2 {
+	if ram.Metrics[0].Value != 99 || len(ram.Metrics) != 4 || ram.Metrics[1].Key != "capacity" || ram.Metrics[2].Key != "available" {
 		t.Fatal(ram)
 	}
 	sw := run("memory.swap", sdk.Swap{Capacity: free, In: new(uint64(1 << 20)), Out: new(uint64(0)), Seconds: 0.25}, "WARN")

@@ -1,0 +1,75 @@
+syntax = "proto3";
+
+package doctor.desktop.v1;
+option go_package = "github.com/Hecatoncheir/doctor/internal/desktop/v1;desktopv1";
+
+// Все методы доступны только в локальном сеансе пользователя.
+service Desktop {
+  rpc Watch(Cursor) returns (stream Event);
+  rpc Publish(Event) returns (Ack);
+  rpc Check(CheckRequest) returns (stream Reading);
+}
+
+message Cursor {
+  string instance = 1;
+  int64 after = 2;
+}
+
+message Ack {}
+
+message Event {
+  enum Phase {
+    UNSPECIFIED = 0;
+    STARTED = 1;
+    PROGRESS = 2;
+    AWAITING = 3;
+    COMPLETED = 4;
+    FAILED = 5;
+    CANCELLED = 6;
+    EXPIRED = 7;
+    REPLACED = 8;
+    GAP = 9;
+    READY = 10;
+  }
+  string instance = 1;
+  int64 sequence = 2;
+  int64 unix_ms = 3;
+  string session = 4;
+  string operation = 5;
+  string tool = 6;
+  Phase phase = 7;
+  string target = 8;
+  string plan_id = 9;
+  string risk = 10;
+  string rights = 11;
+  string status = 12;
+  int32 count = 13;
+  Reading reading = 14;
+  repeated string summary = 15;
+  bool replayed = 16;
+  repeated Reading catalog = 17;
+}
+
+message CheckRequest {
+  string target = 1;
+  bool live = 2;
+}
+
+message Reading {
+  string id = 1;
+  string name = 2;
+  string status = 3;
+  string message = 4;
+  repeated string details = 5;
+  repeated Metric metrics = 6;
+  optional double used_percent = 7;
+  int32 interval_seconds = 8;
+  int64 unix_ms = 9;
+}
+
+message Metric {
+  string key = 1;
+  string label = 2;
+  double value = 3;
+  string unit = 4;
+}

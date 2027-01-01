@@ -1,0 +1,42 @@
+name: doctor_desktop
+description: Графический клиент Doctor для Linux.
+publish_to: none
+version: 0.1.0-dev
+environment:
+  sdk: ^3.14.0
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.1.0
+  grpc: ^5.2.0
+  protobuf: ^6.1.0
+  fixnum: ^1.1.1
+  flutter_svg: ^2.6.0
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/
+    - assets/fonts/
+  fonts:
+    - family: Nunito
+      fonts:
+        - asset: assets/fonts/nunito-latin.ttf
+    - family: NunitoRu
+      fonts:
+        - asset: assets/fonts/nunito-cyrillic.ttf
+    - family: NunitoSans
+      fonts:
+        - asset: assets/fonts/nunitosans-latin.ttf
+    - family: NunitoSansRu
+      fonts:
+        - asset: assets/fonts/nunitosans-cyrillic.ttf
+    - family: Plex
+      fonts:
+        - asset: assets/fonts/ibmplexmono-latin.ttf
+    - family: PlexRu
+      fonts:
+        - asset: assets/fonts/ibmplexmono-cyrillic.ttf

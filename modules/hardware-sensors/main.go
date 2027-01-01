@@ -24,7 +24,7 @@ func main() {
 		Run:       check,
 		ID:        "hardware.sensors",
 		Name:      "Датчики температуры",
-		Version:   "1.4.0",
+		Version:   "1.5.0",
 		Platforms: []string{"linux"},
 		Requires:  []string{"hardware.sensors"},
 		Tools: []sdk.Tool{{
@@ -81,7 +81,11 @@ func check(in sdk.Input) sdk.Result {
 	peak := values[0]
 	worst := sdk.Info("")
 	details := make([]string, 0, len(values))
-	for _, v := range values {
+	var metrics []sdk.Metric
+	for i, v := range values {
+		if i < 85 {
+			metrics = append(metrics, sensorMetrics(i, v)...)
+		}
 		if v.Celsius > peak.Celsius {
 			peak = v
 		}
@@ -102,5 +106,29 @@ func check(in sdk.Input) sdk.Result {
 		details = append([]string{summary}, details...)
 	}
 	worst.Details = details
+	worst.Metrics = metrics
 	return worst
+}
+
+// Порог датчика и ориентир Doctor имеют разное происхождение.
+func sensorMetrics(i int, t facts.Temperature) []sdk.Metric {
+	key := fmt.Sprintf("sensor.%d", i)
+	name := t.Label + " · " + t.Chip
+	if len(name) > 160 {
+		name = fmt.Sprintf("№ %d", i+1)
+	}
+	var values []sdk.Metric
+	add := func(suffix string, value float64) {
+		values = append(values, sdk.Metric{Key: key + suffix, Label: name, Value: value, Unit: "°C", Kind: "gauge"})
+	}
+	add("", t.Celsius)
+	if validLimit(t.Max) && (!validLimit(t.Critical) || *t.Max <= *t.Critical) {
+		add(".limit", *t.Max)
+	} else if strings.HasPrefix(t.Chip, "nvme-") && !validLimit(t.Critical) {
+		add(".advisory", advisoryLimit)
+	}
+	if validLimit(t.Critical) {
+		add(".critical", *t.Critical)
+	}
+	return values
 }

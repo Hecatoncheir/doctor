@@ -11,6 +11,7 @@ import (
 
 	"github.com/Hecatoncheir/doctor/internal/app"
 	"github.com/Hecatoncheir/doctor/internal/catalog"
+	"github.com/Hecatoncheir/doctor/internal/desktop"
 	"github.com/Hecatoncheir/doctor/internal/host"
 	"github.com/Hecatoncheir/doctor/internal/packages"
 	"github.com/Hecatoncheir/doctor/internal/ui"
@@ -19,7 +20,7 @@ import (
 
 func printHelp() {
 	t := baseApp().Style.Text
-	for _, key := range []string{"title", "", "tui", "settings", "monitor", "profiles", "list", "check", "diagnose", "explain", "history", "journal", "fix", "background", "all", "storage", "recommendations", "install", "git", "official", "", "track", "rollback", "inspect", "version", "mcp", "service", "updates", "update", "self", "clean", "dry", "", "directory"} {
+	for _, key := range []string{"title", "", "tui", "settings", "monitor", "profiles", "list", "check", "diagnose", "explain", "history", "journal", "fix", "background", "all", "storage", "recommendations", "install", "git", "official", "", "track", "rollback", "inspect", "version", "mcp", "service", "desktop", "updates", "update", "self", "clean", "dry", "", "directory"} {
 		if key == "" {
 			fmt.Println()
 			continue
@@ -135,6 +136,11 @@ func run(ctx context.Context, args []string) (int, error) {
 			return 2, err
 		}
 		return 0, showPlan(ctx, p, asJSON, asJSON, a.Style)
+	case "desktop":
+		if len(args) != 1 || asJSON {
+			return 2, fmt.Errorf("doctor desktop")
+		}
+		return 0, desktop.Serve(ctx, os.Stdin, os.Stdout, desktopCheck)
 	case "service":
 		if len(args) != 1 || asJSON {
 			return 2, fmt.Errorf("doctor service")

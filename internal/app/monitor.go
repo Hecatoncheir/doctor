@@ -83,3 +83,14 @@ func (s *Schedule) refresh(ctx context.Context, now time.Time, manual bool, targ
 }
 
 func (s *Schedule) Interval(id string) int { return s.intervals[id] }
+
+// Due показывает, какие результаты следующего Refresh будут новыми.
+func (s *Schedule) Due(now time.Time) map[string]bool {
+	due := make(map[string]bool)
+	for id, next := range s.next {
+		if !now.Before(next) {
+			due[id] = true
+		}
+	}
+	return due
+}

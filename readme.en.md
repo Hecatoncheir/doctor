@@ -545,6 +545,8 @@ Turning monitoring off stops the timer and service and removes both unit files a
 
 ## Local client
 
+[Doctor Desktop](desktop/README.md) is an experimental Flutter client for Linux. Run `make desktop-linux` to build the window and its Go companion. It displays resource charts, check details and live MCP activity. Use `doctor mcp` from the same build to publish events.
+
 `doctor service` provides diagnostics to a graphical application over child process pipes. Run the Python 3 and Tk example with `python3 examples/gui.py /path/to/doctor storage.space`. The client can display and refresh check results. Use the main Doctor interface or `doctor mcp` for package management and settings.
 
 ## Profiles for development, gaming, and local models

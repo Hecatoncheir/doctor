@@ -43,11 +43,11 @@ func TestInspectOneUse(t *testing.T) {
 	r := new(p.Result)
 	count := 0
 	v := plan{Result: r, Apply: func(context.Context) error { count++; r.Status = "INFO"; return nil }}
-	token := state.issue(v).Token
+	token := state.issue(t.Context(), v).Token
 	if out, err := state.execute(t.Context(), approval{token, false}); err != nil || count != 0 || out.Result != nil {
 		t.Fatal(out, err)
 	}
-	token = state.issue(v).Token
+	token = state.issue(t.Context(), v).Token
 	out, err := state.execute(t.Context(), approval{token, true})
 	if err != nil || count != 1 || out.Result == nil || out.Result.Status != "INFO" {
 		t.Fatal(out, err)
