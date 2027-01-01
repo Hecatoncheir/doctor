@@ -2,11 +2,11 @@
 
 Утилита диагностики компьютера на Go. Команда `doctor` открывает терминальный интерфейс. Проверки работают как отдельные модули WebAssembly. Для добавления проверки достаточно скопировать один файл в `checks/`.
 
-**Doctor v1.0.0** включает 104 встроенные проверки, Go SDK и сервер MCP. Набор применимых проверок зависит от ОС и оборудования. На Windows и macOS доступны проверки системного тома, памяти, служб и журналов. Полный набор ориентирован на Arch Linux.
+**Doctor v1.1.0** включает 104 встроенные проверки, Go SDK и сервер MCP. Набор применимых проверок зависит от ОС и оборудования. На Windows и macOS доступны проверки системного тома, памяти, служб и журналов. Полный набор ориентирован на Arch Linux.
 
 [План и контрольные точки](todo.md) · [MCP](mcp.md) · [Архитектура и протокол WASI](architecture.md) · [Go SDK](sdk/readme.md) · [Дополнительные проверки](https://github.com/Hecatoncheir/doctor-checks)
 
-В [стабильном выпуске v1.0.0](https://github.com/Hecatoncheir/doctor/releases/tag/v1.0.0) появились диагностика по симптомам, локальная история, журнал действий и фоновый режим. [Все изменения](changelog.md).
+В [Doctor v1.1.0](https://github.com/Hecatoncheir/doctor/releases/tag/v1.1.0) появились чтение SMART через UDisks2, сравнение загрузок Linux и диагностика ошибок PCIe. Улучшена работа MCP с графическим сеансом. [Все изменения](changelog.md) · [Результаты проверки](docs/m10-verification.md).
 
 **Границы проверки оборудования.** Для этого выпуска ещё не проводилась сверка на физических [SATA SSD и HDD](https://github.com/Hecatoncheir/doctor/issues/30), [GPU AMD и Intel](https://github.com/Hecatoncheir/doctor/issues/34) и [машине с доступными счётчиками EDAC и таблицами SMBIOS](https://github.com/Hecatoncheir/doctor/issues/62). Доступные результаты и ограничения приведены в [отчёте об испытаниях](docs/m5-verification.md).
 

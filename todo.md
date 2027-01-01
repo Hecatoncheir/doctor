@@ -2,6 +2,10 @@
 
 Работаем сначала с Arch Linux. [GitHub Issues](https://github.com/Hecatoncheir/doctor/issues) отражают текущий статус задач. Ниже приведён снимок плана на момент последней синхронизации. Выполненные пункты отмечены по результатам проверок.
 
+## Выпуск v1.1.0
+
+Выполнены 76 из 79 задач на [доске проекта](https://github.com/users/Hecatoncheir/projects/4/views/1). Закрыты все восемь задач [M10](https://github.com/Hecatoncheir/doctor/milestone/10). [Проверка изменений](docs/m10-verification.md). В M5 остаются испытания оборудования по №30, №34 и №62.
+
 ## Выпуск v1.0.0
 
 На момент выпуска выполнены 68 из 71 задачи на [доске проекта](https://github.com/users/Hecatoncheir/projects/4/views/1). В M5 остаются натурные проверки оборудования по №30, №34 и №62. Они продолжаются после стабильного выпуска. [Проверка Arch Linux](docs/m5-verification.md) · [Прерывание и откат](docs/m7-verification.md) · [Переносимость](docs/m8-verification.md).
