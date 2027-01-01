@@ -271,6 +271,7 @@ $$('.oses button').forEach(btn => btn.onclick = () => { os = btn.dataset.os; ren
 
 function translate() {
   document.title = tr('Doctor — диагностика системы в терминале','Doctor — system diagnostics in your terminal');
+  $('#docsLink').href = repo + '/blob/main/' + tr('readme.md', 'readme.en.md');
   $$('[data-en]').forEach(el => {
     el.dataset.ru ??= el.textContent;
     el.textContent = tr(el.dataset.ru,el.dataset.en);

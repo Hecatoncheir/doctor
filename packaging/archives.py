@@ -26,7 +26,7 @@ def archive(target, files):
                 info = tarfile.TarInfo(name)
                 data = path.read_bytes()
                 info.size = len(data)
-                info.mode = 0o644 if name.endswith(".md") else 0o755
+                info.mode = 0o644 if name.endswith((".md", ".png")) else 0o755
                 out.addfile(info, io.BytesIO(data))
 
 
@@ -42,7 +42,9 @@ def package(tag, directory):
 
 def build(tag, directory, root):
     validate(tag)
-    docs = {name: root / name for name in ("readme.md", "mcp.md", "changelog.md")}
+    docs = {name: root / name for name in ("readme.md", "readme.en.md", "mcp.md", "changelog.md")}
+    for image in sorted((root / "docs/images").glob("*.png")):
+        docs[image.relative_to(root).as_posix()] = image
     for system in ("linux", "darwin", "windows"):
         suffix = ".exe" if system == "windows" else ""
         for arch in ("amd64", "arm64"):
