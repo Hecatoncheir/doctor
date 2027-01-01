@@ -35,13 +35,19 @@ def notes(tag, directory):
     return "\n".join(lines[start:]).strip() if start is not None else ""
 
 
+def archive_name(tag, system, arch):
+    suffix = "zip" if system == "windows" else "tar.gz"
+    return f"Doctor-{tag}-{system}-{arch}.{suffix}"
+
+
 def check_assets(tag, directory):
-    expected = {f"Doctor-{tag}-macos-universal.dmg"}
+    expected = {f"Doctor-{tag}-macos-universal.dmg", "PKGBUILD"}
     for arch in ("amd64", "arm64"):
         expected.add(f"Doctor-{tag}-linux-{arch}.run")
         expected.add(f"Doctor-{tag}-windows-{arch}-setup.exe")
         for variant in ("doctor", "doctor-minimal"):
             for system in ("linux", "windows", "darwin"):
+                expected.add(archive_name(tag, system, arch))
                 suffix = ".exe" if system == "windows" else ""
                 expected.add(f"{variant}-{system}-{arch}{suffix}")
 

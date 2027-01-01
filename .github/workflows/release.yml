@@ -39,6 +39,8 @@ jobs:
               done
             done
           done
+      - name: Собрать архивы и PKGBUILD
+        run: python3 -B packaging/archives.py "$VERSION" dist
       - name: Собрать установщики Windows и Linux и проверить установку на Linux
         run: |
           sudo apt-get update -qq

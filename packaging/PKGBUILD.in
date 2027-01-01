@@ -1,0 +1,25 @@
+pkgname=doctor-bin
+pkgver=@VERSION@
+pkgrel=1
+pkgdesc='Диагностика рабочей станции через WASM, TUI и MCP'
+arch=('x86_64' 'aarch64')
+url='https://github.com/Hecatoncheir/doctor'
+license=('LicenseRef-Doctor')
+provides=("doctor=$pkgver")
+conflicts=('doctor')
+options=('!strip' '!debug')
+_release="$url/releases/download/@TAG@"
+source_x86_64=("$_release/Doctor-@TAG@-linux-amd64.tar.gz")
+source_aarch64=("$_release/Doctor-@TAG@-linux-arm64.tar.gz")
+sha256sums_x86_64=('@SHA256_amd64@')
+sha256sums_aarch64=('@SHA256_arm64@')
+
+check() {
+    ./doctor version | grep -Fx 'doctor @TAG@'
+    ./doctor-minimal version | grep -Fx 'doctor-minimal @TAG@'
+}
+
+package() {
+    install -Dm755 doctor doctor-minimal -t "$pkgdir/usr/bin/"
+    install -Dm644 readme.md mcp.md changelog.md -t "$pkgdir/usr/share/doc/doctor/"
+}
