@@ -78,7 +78,7 @@
         <div id="lights"></div><div class="screen-glow"></div>
       </div></div>
       <div class="wrap intro">
-        <a class="release" href="https://github.com/Hecatoncheir/doctor/releases/tag/v1.1.0"><i></i><b>v1.1.0</b><span data-en="What's new">Что нового</span><svg><use href="#arrow"/></svg></a>
+        <a class="release" href="https://github.com/Hecatoncheir/doctor/releases/tag/v1.2.0"><i></i><b>v1.2.0</b><span data-en="What's new">Что нового</span><svg><use href="#arrow"/></svg></a>
         <h1><span data-en="Diagnostics">Диагностика</span><br><em data-en="in your terminal">в терминале</em><i aria-hidden="true"></i></h1>
         <p data-en="Doctor checks your hardware, network and services, spots problems and shows you how to fix them.">Doctor проверит оборудование, сеть и службы, найдёт проблемы и подскажет, как их исправить.</p>
         <div class="actions">
@@ -141,6 +141,10 @@
             <button data-os="darwin"><svg><use href="#apple"/></svg>macOS</button>
             <button data-os="windows"><svg><use href="#windows"/></svg>Windows</button>
           </div>
+          <select id="edition" aria-label="Интерфейс" data-label="Interface">
+            <option value="cli" data-en="Doctor · Terminal">Doctor · Терминал</option>
+            <option value="desktop">Doctor Desktop</option>
+          </select>
           <select id="arch" aria-label="Архитектура" data-label="Architecture"><option value="amd64">x86_64 · Intel / AMD</option><option value="arm64">ARM64</option></select>
         </div>
         <p id="instructions"></p>

@@ -240,13 +240,18 @@ $('#next').onclick = () => {page++; renderCatalog();};
 $('#prev').onclick = () => {page--; renderCatalog();};
 
 const arch = $('#arch');
+const edition = $('#edition');
 const device = navigator.userAgentData?.platform || navigator.platform;
 let os = /win/i.test(device) ? 'windows' : /mac/i.test(device) ? 'darwin' : 'linux';
 if (/arm64|aarch64/i.test(navigator.userAgent)) arch.value = 'arm64';
 
 function renderDownload() {
   const files = {linux:'linux-'+arch.value+'.run',windows:'windows-'+arch.value+'-setup.exe',darwin:'macos-universal.dmg'};
-  const filename = 'Doctor-' + release + '-' + files[os];
+  arch.hidden = os === 'darwin';
+  edition.options[1].disabled = !arch.hidden && arch.value !== 'amd64';
+  if (edition.options[1].disabled) edition.value = 'cli';
+  const desktop = edition.value === 'desktop' && !edition.hidden;
+  const filename = (desktop ? 'Doctor-Desktop-' : 'Doctor-') + release + '-' + files[os];
   const instructions = {
     linux:tr('Скачайте установщик и выполните команду в каталоге загрузки без sudo. Для запуска введите doctor.',
       'Download the installer and run this command in the download directory without sudo. Type doctor to start.'),
@@ -255,18 +260,25 @@ function renderDownload() {
     darwin:tr('Откройте образ .dmg и запустите Install Doctor.command. Подходит для Intel и Apple Silicon.',
       'Open the .dmg image and run Install Doctor.command. Works on Intel and Apple Silicon.')
   };
+  if (desktop) {
+    instructions.linux = tr('Для Linux x86-64 с GTK 3. Выполните команду без sudo. Откройте Doctor Desktop в меню приложений.',
+      'For Linux x86-64 with GTK 3. Run this command without sudo, then open Doctor Desktop from the application menu.');
+    instructions.windows = tr('Запустите установщик для Windows x64 и откройте Doctor Desktop через меню «Пуск».',
+      'Run the Windows x64 installer and open Doctor Desktop from the Start menu.');
+    instructions.darwin = tr('Откройте образ и перетащите Doctor Desktop в «Программы». Для Intel и Apple Silicon.',
+      'Open the image and drag Doctor Desktop to Applications. Supports Intel and Apple silicon.');
+  }
   $$('.oses button').forEach(b => b.setAttribute('aria-pressed', b.dataset.os === os));
-  arch.hidden = os === 'darwin';
   $('#command').hidden = os !== 'linux';
   $('#signing').hidden = os === 'linux';
   $('#instructions').textContent = instructions[os];
   $('#command code').textContent = 'sh ./' + filename;
   $('#download').href = repo + '/releases/download/' + release + '/' + filename;
-  $('#download span').textContent = tr('Скачать ', 'Download ') + 'Doctor ' + release + ' (.' + filename.split('.').pop() + ')';
+  $('#download span').textContent = tr('Скачать ', 'Download ') + (desktop ? 'Doctor Desktop ' : 'Doctor ') + release + ' (.' + filename.split('.').pop() + ')';
 }
 
 $('#command button').onclick = event => copy($('#command code').textContent,event.currentTarget);
-arch.onchange = renderDownload;
+edition.onchange = arch.onchange = renderDownload;
 $$('.oses button').forEach(btn => btn.onclick = () => { os = btn.dataset.os; renderDownload(); });
 
 function translate() {

@@ -41,6 +41,10 @@ def build(directory, release, data):
     rows = catalog(data)
     html = directory / "index.html"
     text = re.sub(r"v\d+\.\d+\.\d+", version, html.read_text())
+    desktop = {f"Doctor-Desktop-{version}-{suffix}" for suffix in (
+        "macos-universal.dmg", "linux-amd64.run", "windows-amd64-setup.exe")}
+    if not desktop <= {f["name"] for f in release["assets"] if f["size"] > 0}:
+        text = text.replace('id="edition"', 'id="edition" hidden')
     count = len(rows)
     text = re.sub(r"\d+ built-in checks", f"{count} built-in checks", text)
     text = re.sub(r"\d+ проверок системы", f"{count} проверок системы", text)
