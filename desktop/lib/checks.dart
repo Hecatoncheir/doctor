@@ -18,15 +18,25 @@ class _ChecksState extends State<Checks> {
   final opened = <String>{};
   final foldedSearch = <String>{};
   bool tracking = false;
-  late DateTime? lastFinished = widget.session.last;
+  CheckSelection? get selection => widget.session.selection;
+  bool get busy => tracking || widget.session.checking;
   bool revealInitial = true;
 
-  bool get canRun =>
-      widget.session.online && !tracking && !widget.session.checking;
+  bool get canRun => widget.session.online && !busy;
+
+  void start(pb.Reading row, {bool group = false}) {
+    // Только запущенная категория свернётся по завершении.
+    opened.remove(row.groupName);
+    foldedSearch.add(row.groupName);
+    if (group) {
+      widget.session.runGroup(row.id);
+    } else {
+      widget.session.run(row.id);
+    }
+  }
 
   void syncGroups(Iterable<pb.Reading> rows, bool active) {
-    if ((tracking && !active) || lastFinished != widget.session.last) {
-      lastFinished = widget.session.last;
+    if (tracking && !active) {
       opened.clear();
       foldedSearch.addAll(rows.map((r) => r.groupName));
     }
@@ -91,7 +101,7 @@ class _ChecksState extends State<Checks> {
                 ),
               ),
               OutlinedButton.icon(
-                onPressed: !canRun ? null : () => widget.session.run(row.id),
+                onPressed: !canRun ? null : () => start(row),
                 icon: const Icon(Icons.refresh),
                 label: Text(context.t('retry')),
               ),
@@ -140,7 +150,7 @@ class _ChecksState extends State<Checks> {
       ...widget.session.rows,
     };
     final op = widget.operation;
-    if (!widget.session.checking &&
+    if (!widget.session.checkingAll &&
         op != null &&
         (op.tool == 'doctor_diagnose' || op.tool == 'doctor_check')) {
       final readings = widget.session.events
@@ -162,7 +172,7 @@ class _ChecksState extends State<Checks> {
       for (final row in all.values)
         if (row.status == 'RUN') row.groupName,
     };
-    syncGroups(all.values, active.isNotEmpty || widget.session.checking);
+    syncGroups(all.values, active.isNotEmpty || widget.session.checkingAll);
     if (tracking) {
       return all.values
           .where(
@@ -263,25 +273,35 @@ class _ChecksState extends State<Checks> {
       final name = entry.key;
       if (name.isNotEmpty) {
         separate();
+        final batch = selection;
+        final running = tracking || batch?.group == name;
         final folded =
-            !tracking &&
+            !running &&
             (searching ? foldedSearch.contains(name) : !opened.contains(name));
+        Widget header(List<pb.Reading> items) => CheckGroup(
+          items,
+          closed: folded,
+          run: canRun && !items.any(isPending)
+              ? () => start(items.first, group: true)
+              : null,
+          toggle: running
+              ? null
+              : () => setState(() {
+                  final states = searching ? foldedSearch : opened;
+                  if (!states.remove(name)) states.add(name);
+                }),
+        );
         tiles.add(
           SizedBox(
+            key: ValueKey('group/$name'),
             height: 44,
-            child: CheckGroup(
-              entry.value,
-              closed: folded,
-              run: canRun && !entry.value.any(isPending)
-                  ? () => widget.session.runGroup(entry.value.first.id)
-                  : null,
-              toggle: tracking
-                  ? null
-                  : () => setState(() {
-                      final states = searching ? foldedSearch : opened;
-                      if (!states.remove(name)) states.add(name);
-                    }),
-            ),
+            child: batch != null && running
+                ? ListenableBuilder(
+                    listenable: batch,
+                    builder: (_, _) =>
+                        header(entry.value.map(batch.current).toList()),
+                  )
+                : header(entry.value),
           ),
         );
         offset += 44;
@@ -292,42 +312,18 @@ class _ChecksState extends State<Checks> {
         if (tracking ? item.status == 'RUN' : item.id == selected) {
           position(offset);
         }
+        final batch = selection;
+        Widget tile(pb.Reading row) => checkTile(row, item.id == current?.id);
         tiles.add(
           SizedBox(
             height: 68,
             key: ValueKey('check/${item.id}'),
-            child: ListTile(
-              selected: item == current,
-              selectedTileColor: Theme.of(context).colorScheme.primary
-                  .withValues(alpha: .1),
-              contentPadding: EdgeInsets.only(
-                left: name.isEmpty ? 14 : 35,
-                right: 10,
-              ),
-              title: Text(
-                item.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              subtitle: Text(
-                statusLabel(context, item.status),
-                style: mono,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              leading: CheckStatus(item.status),
-              trailing: IconButton(
-                tooltip: context.t('runOne'),
-                onPressed: canRun && !isPending(item)
-                    ? () {
-                        setState(() => selected = item.id);
-                        widget.session.run(item.id);
-                      }
-                    : null,
-                icon: const Icon(Icons.play_arrow_rounded, size: 20),
-              ),
-              onTap: () => setState(() => selected = item.id),
-            ),
+            child: batch != null && batch.includes(item)
+                ? ListenableBuilder(
+                    listenable: batch,
+                    builder: (_, _) => tile(batch.current(item)),
+                  )
+                : tile(item),
           ),
         );
         offset += 68;
@@ -336,15 +332,51 @@ class _ChecksState extends State<Checks> {
     return Panel(ListView(controller: scroll, children: tiles), padding: 5);
   }
 
+  Widget checkTile(pb.Reading item, bool selectedRow) {
+    final running = item.status == 'RUN';
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        ListTile(
+          selected: selectedRow,
+          selectedTileColor: Theme.of(context).colorScheme.primary
+              .withValues(alpha: .1),
+          contentPadding: EdgeInsets.only(
+            left: item.groupName.isEmpty ? 14 : 35,
+            right: 10,
+          ),
+          title: Text(item.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+          subtitle: Text(
+            statusLabel(context, item.status),
+            style: mono,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          leading: CheckStatus(item.status),
+          trailing: IconButton(
+            tooltip: context.t('runOne'),
+            onPressed: canRun && !isPending(item) ? () => start(item) : null,
+            icon: const Icon(Icons.play_arrow_rounded, size: 20),
+          ),
+          onTap: busy
+              ? null
+              : () => setState(() {
+                  selected = selectedRow ? null : item.id;
+                }),
+        ),
+        if (running) const CheckProgress(),
+      ],
+    );
+  }
+
   Widget body(List<pb.Reading> rows) {
-    final row = tracking
-        ? rows.firstOrNull
-        : rows.where((r) => r.id == selected).firstOrNull ?? rows.firstOrNull;
+    final row = rows.where((r) => r.id == selected).firstOrNull;
+    final showDetails = row != null && !tracking;
     return LayoutBuilder(
       builder: (context, box) {
         final narrow = box.maxWidth < 820;
         Widget list() => checkList(rows, row);
-        if (narrow && !tracking && row != null && selected == row.id) {
+        if (narrow && !busy && row != null) {
           return detail(row, true);
         }
         return Column(
@@ -385,17 +417,33 @@ class _ChecksState extends State<Checks> {
             ),
             const SizedBox(height: 16),
             Expanded(
-              child: row == null
+              child: rows.isEmpty
                   ? Center(
                       child: Text(context.t(tracking ? 'checking' : 'empty')),
                     )
-                  : narrow
-                  ? list()
                   : Row(
                       children: [
-                        SizedBox(width: box.maxWidth * .38, child: list()),
-                        const SizedBox(width: 16),
-                        Expanded(child: detail(row, false)),
+                        SizedBox(
+                          width: narrow || !showDetails
+                              ? box.maxWidth
+                              : box.maxWidth * .38,
+                          child: list(),
+                        ),
+                        if (!narrow && showDetails) ...[
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: IgnorePointer(
+                              ignoring: busy,
+                              child: ExcludeFocus(
+                                excluding: busy,
+                                child: Opacity(
+                                  opacity: busy ? .45 : 1,
+                                  child: detail(row, false),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ],
                     ),
             ),

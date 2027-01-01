@@ -36,6 +36,18 @@ class CheckStatus extends StatelessWidget {
   }
 }
 
+class CheckProgress extends StatelessWidget {
+  const CheckProgress({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Positioned(
+    bottom: 0,
+    left: 10,
+    right: 10,
+    child: RepaintBoundary(child: LinearProgressIndicator(minHeight: 2)),
+  );
+}
+
 class CheckGroup extends StatelessWidget {
   const CheckGroup(
     this.rows, {
@@ -77,36 +89,45 @@ class CheckGroup extends StatelessWidget {
       color: c.onSurface.withValues(alpha: .045),
       shape: rowShape,
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: toggle,
-        child: Padding(
-          padding: const EdgeInsets.only(left: 10),
-          child: Row(
-            children: [
-              Icon(closed ? Icons.chevron_right : Icons.expand_more, size: 19),
-              const SizedBox(width: 6),
-              CheckStatus(status),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  rows.first.groupName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w800),
-                ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          InkWell(
+            onTap: toggle,
+            child: Padding(
+              padding: const EdgeInsets.only(left: 10),
+              child: Row(
+                children: [
+                  Icon(
+                    closed ? Icons.chevron_right : Icons.expand_more,
+                    size: 19,
+                  ),
+                  const SizedBox(width: 6),
+                  CheckStatus(status),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      rows.first.groupName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                  Text(
+                    total == 0 ? '${rows.length}' : '$done/$total',
+                    style: mono.copyWith(color: c.onSurfaceVariant),
+                  ),
+                  IconButton(
+                    tooltip: context.t('runGroup'),
+                    onPressed: run,
+                    icon: const Icon(Icons.play_arrow_rounded, size: 20),
+                  ),
+                ],
               ),
-              Text(
-                total == 0 ? '${rows.length}' : '$done/$total',
-                style: mono.copyWith(color: c.onSurfaceVariant),
-              ),
-              IconButton(
-                tooltip: context.t('runGroup'),
-                onPressed: run,
-                icon: const Icon(Icons.play_arrow_rounded, size: 20),
-              ),
-            ],
+            ),
           ),
-        ),
+          if (status == 'RUN') const CheckProgress(),
+        ],
       ),
     );
   }

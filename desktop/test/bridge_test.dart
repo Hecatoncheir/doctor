@@ -14,13 +14,15 @@ void main() {
       final session = DoctorSession();
       final ready = Completer<void>();
       final seen = Completer<void>();
-      session.addListener(() {
+      session.liveUpdates.addListener(() {
         if (!ready.isCompleted &&
             session.online &&
             session.last != null &&
             (session.samples["system.memory"]?.length ?? 0) >= 2) {
           ready.complete();
         }
+      });
+      session.addListener(() {
         if (!seen.isCompleted &&
             session.events.any(
               (e) =>

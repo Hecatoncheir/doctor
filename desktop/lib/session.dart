@@ -15,6 +15,25 @@ typedef Sample = ({int time, double? value});
 
 bool isPending(Reading row) => row.status == 'RUN' || row.status == 'WAIT';
 
+// Пока идёт выборочный запуск, основной отчёт остаётся доступен без изменений.
+class CheckSelection extends ChangeNotifier {
+  CheckSelection(this.group, this.id);
+
+  final String group;
+  final String? id;
+  final results = <String, Reading>{};
+
+  bool includes(Reading row) =>
+      id == null ? row.groupName == group : row.id == id;
+
+  Reading current(Reading row) => results[row.id] ?? row;
+
+  void update(Reading row) {
+    results[row.id] = row;
+    notifyListeners();
+  }
+}
+
 double? metric(Reading? row, String key) =>
     row?.metrics.where((m) => m.key == key).firstOrNull?.value;
 
@@ -123,11 +142,15 @@ class DoctorSession extends ChangeNotifier {
   bool _closed = false;
   bool online = false;
   bool checking = false;
+  final diagnostics = ValueNotifier<int>(0);
+  CheckSelection? selection;
+  bool get checkingAll => checking && selection == null;
   String? problem;
   String? connectionError;
   DateTime? last;
   int revision = 0;
 
+  final liveUpdates = ValueNotifier<int>(0);
   final liveRows = <String, Reading>{};
   final samples = <String, List<Sample>>{};
   bool paused = false;
@@ -180,7 +203,7 @@ class DoctorSession extends ChangeNotifier {
             if (_closed || paused) return;
             liveError = null;
             addReading(row);
-            notifyListeners();
+            liveUpdates.value++;
           },
           onError: (Object error) {
             _lostLive();
@@ -368,18 +391,34 @@ class DoctorSession extends ChangeNotifier {
   Future<void> runGroup(String member) =>
       _run(CheckRequest(target: member, group: true));
 
+  @protected
+  Stream<Reading> check(CheckRequest request) => _client!.check(request);
+
   Future<void> _run(CheckRequest request) async {
     if (!online || checking || _closed) return;
     checking = true;
+    final clearError = problem != null;
     problem = null;
-    final received = <String, Reading>{};
-    notifyListeners();
+    final target = request.target;
+    final batch = selection = target.isEmpty
+        ? null
+        : CheckSelection(
+            rows[target]?.groupName ?? '',
+            request.group ? null : target,
+          );
+    final received = batch?.results ?? <String, Reading>{};
+    diagnostics.value++;
+    if (clearError) notifyListeners();
     try {
-      await for (final row in _client!.check(request)) {
+      await for (final row in check(request)) {
         if (_closed) return;
+        if (batch != null) {
+          batch.update(row);
+          continue;
+        }
         received[row.id] = row;
         rows[row.id] = row;
-        notifyListeners();
+        diagnostics.value++;
       }
       if (request.target.isEmpty) {
         rows.removeWhere((id, _) => !received.containsKey(id));
@@ -387,12 +426,13 @@ class DoctorSession extends ChangeNotifier {
       last = DateTime.now();
     } catch (_) {
       problem = 'problem';
-      for (final row in received.values.where(isPending)) {
-        if (identical(rows[row.id], row)) {
-          rows[row.id] = _interrupted(row);
-        }
-      }
     } finally {
+      if (batch != null) rows.addAll(batch.results);
+      for (final row in received.values.where(isPending)) {
+        if (identical(rows[row.id], row)) rows[row.id] = _interrupted(row);
+      }
+      selection = null;
+      batch?.dispose();
       checking = false;
       if (_refreshAfterRun) {
         _refreshAfterRun = false;
@@ -400,7 +440,10 @@ class DoctorSession extends ChangeNotifier {
       } else {
         _startLive();
       }
-      if (!_closed) notifyListeners();
+      if (!_closed) {
+        diagnostics.value++;
+        if (problem != null || batch == null) notifyListeners();
+      }
     }
   }
 
@@ -408,6 +451,8 @@ class DoctorSession extends ChangeNotifier {
   void dispose() {
     _closed = true;
     appearance.dispose();
+    diagnostics.dispose();
+    liveUpdates.dispose();
     _stopLive();
     unawaited(_channel?.terminate());
     if (_channel is! ClientTransportConnectorChannel) {

@@ -21,8 +21,8 @@ class Overview extends StatelessWidget {
     final pending = results.where((r) => r.status == 'MANUAL').length;
     final total = results.length - pending;
     final n = total - results.where(isPending).length;
-    final progress = session.checking ? '$n/$total' : '$n';
-    final title = session.checking
+    final progress = session.checkingAll ? '$n/$total' : '$n';
+    final title = session.checkingAll
         ? context.t('checking')
         : n == 0
         ? context.t('empty')
@@ -61,7 +61,7 @@ class Overview extends StatelessWidget {
                     Icon(Icons.circle, color: c.primary, size: 9),
                     const SizedBox(width: 10),
                     Text(
-                      session.checking
+                      session.checkingAll
                           ? context.t('scanning')
                           : session.last == null
                           ? context.t('localChecks')

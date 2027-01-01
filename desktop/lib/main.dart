@@ -501,29 +501,30 @@ class _WorkspaceState extends State<Workspace> {
                                 CopyInstructions(session),
                                 const SizedBox(width: 12),
                               ],
-                              FilledButton.icon(
-                                onPressed: session.online && !session.checking
-                                    ? () => session.run()
-                                    : null,
-                                icon: Icon(
-                                  session.checking
-                                      ? Icons.hourglass_top
-                                      : Icons.play_arrow_rounded,
-                                ),
-                                label: Text(
-                                  session.checking
-                                      ? context.t('running')
-                                      : w < 740
-                                      ? context.t('runShort')
-                                      : context.t('run'),
+                              ListenableBuilder(
+                                listenable: session.diagnostics,
+                                builder: (context, _) => FilledButton.icon(
+                                  onPressed: session.online && !session.checking
+                                      ? () => session.run()
+                                      : null,
+                                  icon: Icon(
+                                    session.checkingAll
+                                        ? Icons.hourglass_top
+                                        : Icons.play_arrow_rounded,
+                                  ),
+                                  label: Text(
+                                    session.checkingAll
+                                        ? context.t('running')
+                                        : w < 740
+                                        ? context.t('runShort')
+                                        : context.t('run'),
+                                  ),
                                 ),
                               ),
                             ],
                           ],
                         ),
                         const SizedBox(height: 22),
-                        if (session.checking)
-                          const LinearProgressIndicator(minHeight: 2),
                         if (session.connectionError ?? session.problem
                             case final message?)
                           Padding(
@@ -535,7 +536,16 @@ class _WorkspaceState extends State<Workspace> {
                               ),
                             ),
                           ),
-                        Expanded(child: content()),
+                        Expanded(
+                          child: ListenableBuilder(
+                            listenable: Listenable.merge([
+                              session.diagnostics,
+                              if (page == Page.overview || page == Page.monitor)
+                                session.liveUpdates,
+                            ]),
+                            builder: (_, _) => content(),
+                          ),
+                        ),
                       ],
                     ),
                   ),
