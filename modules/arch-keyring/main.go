@@ -1,0 +1,7 @@
+package main
+
+import "github.com/Hecatoncheir/doctor/internal/archcheck"
+
+func main() {
+	archcheck.Register("arch.keyring", "Пакет ключей Arch", "Arch keyring")
+}

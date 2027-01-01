@@ -54,6 +54,8 @@ func (s System) Applies(m p.Manifest) bool {
 
 func Known(name string) bool {
 	switch name {
+	case "arch.kernel", "arch.dkms", "arch.initramfs", "arch.reboot", "arch.pacnew", "arch.aur", "arch.foreign", "arch.updates", "arch.orphans", "arch.cache", "arch.ignored", "arch.rebuild", "arch.integrity", "arch.mirrors", "arch.keyring":
+		return true
 	case "system.kernel", "system.journal", "system.watchdog", "system.coredumps", "system.services.user", "system.timers", "system.time", "system.restart", "system.zombies", "system.limits", "system.boot", "system.boot.slow":
 		return true
 	case "memory.swap", "memory.zram", "memory.oom", "memory.ecc", "memory.modules", "memory.growth":
@@ -90,7 +92,13 @@ func ValidateSource(m p.Manifest, name string) error {
 	if !Known(name) {
 		return fmt.Errorf("%s запрашивает неизвестный источник %q", m.ID, name)
 	}
-	if name == "storage.large" && (m.Execution == nil || m.Execution.Cost != "heavy") {
+	switch name {
+	case "arch.aur", "arch.updates", "arch.mirrors":
+		if m.Execution == nil || !m.Execution.Network {
+			return fmt.Errorf("%s требует разрешения сети", name)
+		}
+	}
+	if (name == "storage.large" || name == "arch.integrity" || name == "arch.rebuild") && (m.Execution == nil || m.Execution.Cost != "heavy") {
 		return fmt.Errorf("%s требует явного запуска heavy", name)
 	}
 	return nil
@@ -124,6 +132,9 @@ func (s *Sample) read(ctx context.Context, name string) (any, error) {
 	}
 	if s.OS != "linux" {
 		return nil, fmt.Errorf("для этой ОС нет источника данных")
+	}
+	if strings.HasPrefix(name, "arch.") && s.Distro == "arch" {
+		return archSource(ctx, name)
 	}
 	switch name {
 	case "storage.deleted":

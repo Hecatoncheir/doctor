@@ -151,11 +151,11 @@
   - [x] `system.services.user`, `system.timers`, `system.time`, `system.restart` — пользовательские службы, таймеры, синхронизация часов и устаревшие библиотеки.
   - [x] `system.zombies`, `system.limits` — процессы-зомби, файловые дескрипторы и другие лимиты.
   - [x] `system.boot`, `system.boot.slow` — время загрузки и задерживающие её службы.
-- [ ] [#32](https://github.com/Hecatoncheir/doctor/issues/32) **Обновления и состояние Arch Linux**
-  - [ ] `arch.kernel`, `arch.dkms`, `arch.initramfs`, `arch.reboot` — версии ядра, модули, образы загрузки и признаки необходимости перезагрузки.
-  - [ ] `arch.pacnew`, `arch.aur`, `arch.foreign`, `arch.updates` — .pacnew/.pacsave, yay, сторонние пакеты, checkupdates.
-  - [ ] `arch.orphans`, `arch.cache`, `arch.ignored`, `arch.rebuild` — кандидаты на очистку, объём архивов, исключения и признаки необходимости пересборки. Использовать #44, #54 и #55.
-  - [ ] `arch.integrity`, `arch.mirrors`, `arch.keyring` — целостность файлов, актуальность зеркал и пакет ключей. Исключить частичные обновления.
+- [x] [#32](https://github.com/Hecatoncheir/doctor/issues/32) **Обновления и состояние Arch Linux**
+  - [x] `arch.kernel`, `arch.dkms`, `arch.initramfs`, `arch.reboot` — версии ядра, модули, образы загрузки и признаки необходимости перезагрузки.
+  - [x] `arch.pacnew`, `arch.aur`, `arch.foreign`, `arch.updates` — .pacnew/.pacsave, yay, сторонние пакеты, checkupdates.
+  - [x] `arch.orphans`, `arch.cache`, `arch.ignored`, `arch.rebuild` — кандидаты на очистку, объём архивов, исключения и признаки необходимости пересборки. Использовать #44, #54 и #55.
+  - [x] `arch.integrity`, `arch.mirrors`, `arch.keyring` — целостность файлов, актуальность зеркал и пакет ключей. Исключить частичные обновления.
 - [ ] [#33](https://github.com/Hecatoncheir/doctor/issues/33) **Сеть и интернет**
   - [ ] `network.interfaces`, `network.gateway`, `network.dns`, `network.internet` — адреса, шлюз, маршруты, DNS, доступность HTTPS. Различать автономный режим и сбой.
   - [ ] `network.latency`, `network.traffic`, `network.wifi` — задержки, потери, скорость и качество сигнала.

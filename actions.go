@@ -174,8 +174,8 @@ func dependencyPlan(ctx context.Context, a *app.App, name string) (plan, error) 
 
 func dependency(a *app.App, name string) (p.Tool, error) {
 	switch name {
-	case "git":
-		return p.Tool{Binary: "git"}, nil
+	case "git", "fakeroot":
+		return p.Tool{Binary: name}, nil
 	case "paccache", "checkupdates", "pacman-contrib":
 		if name == "pacman-contrib" {
 			name = "checkupdates"

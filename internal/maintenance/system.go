@@ -78,6 +78,9 @@ func (s System) Upgrade(ctx context.Context, scope string) (Plan, error) {
 	if !s.Available("checkupdates") {
 		return Plan{}, fmt.Errorf("для проверки обновлений нужен pacman-contrib (doctor install checkupdates)")
 	}
+	if !s.Available("fakeroot") {
+		return Plan{}, fmt.Errorf("для checkupdates нужен fakeroot (doctor install fakeroot)")
+	}
 	repo, err := s.Read(ctx, "checkupdates", "--nocolor")
 	if err != nil {
 		return Plan{}, err
