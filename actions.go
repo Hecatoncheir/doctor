@@ -216,7 +216,14 @@ func toolPlan(ctx context.Context, a *app.App, t p.Tool) (plan, error) {
 	if c.Manager == "yay" {
 		source = a.Style.Text("install.aur")
 	}
-	return plan{Title: a.Style.Text("install.package") + " " + c.Package + " " + a.Style.Text("install.for") + " " + t.Binary, Details: []string{source}, Apply: func(ctx context.Context) error { return a.Manager.Install(ctx, c) }}, nil
+	cmd, err := a.Manager.Command(c)
+	if err != nil {
+		return plan{}, err
+	}
+	if a.Manager.Distro != "arch" {
+		source = c.Manager
+	}
+	return plan{Command: cmd, Title: a.Style.Text("install.package") + " " + c.Package + " " + a.Style.Text("install.for") + " " + t.Binary, Details: []string{source}, Apply: func(ctx context.Context) error { return a.Manager.Install(ctx, c) }}, nil
 }
 
 func gitPlan(ctx context.Context, a *app.App, url string) (plan, error) {

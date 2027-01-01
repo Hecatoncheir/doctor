@@ -48,6 +48,9 @@ func read(ctx context.Context, name string, args ...string) (string, error) {
 	}
 	var exit *exec.ExitError
 	if errors.As(err, &exit) {
+		if name == "dnf" && exit.ExitCode() == 100 {
+			return strings.TrimSpace(string(data)), nil
+		}
 		emptyQuery := (name == "pacman" || name == "yay") && exit.ExitCode() == 1
 		noUpdates := name == "checkupdates" && exit.ExitCode() == 2
 		if len(data) == 0 && len(exit.Stderr) == 0 && (emptyQuery || noUpdates) {
@@ -71,7 +74,7 @@ func (s System) Upgrade(ctx context.Context, scope string) (Plan, error) {
 		return s.flatpak(ctx, scope, false)
 	}
 	if s.Distro != "arch" {
-		return Plan{}, fmt.Errorf("системное обновление поддерживается на Arch Linux")
+		return s.portableUpgrade(ctx, scope)
 	}
 	if scope != "system" && scope != "managers" {
 		return Plan{}, fmt.Errorf("неизвестный источник %q", scope)

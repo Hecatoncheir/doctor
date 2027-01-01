@@ -38,7 +38,10 @@ func command(ctx context.Context, interactive bool, program string, args ...stri
 var valid = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._+@-]{0,95}$`)
 
 func (m Manager) Find(ctx context.Context, t p.Tool) (Candidate, error) {
-	if m.Distro != "arch" || !m.Available("pacman") {
+	if m.Distro != "arch" {
+		return m.portableFind(ctx, t)
+	}
+	if !m.Available("pacman") {
 		return Candidate{}, fmt.Errorf("установка реализована только для Arch Linux с pacman")
 	}
 	name := t.Packages["arch"]
@@ -63,18 +66,11 @@ func (m Manager) Find(ctx context.Context, t p.Tool) (Candidate, error) {
 }
 
 func (m Manager) Install(ctx context.Context, c Candidate) error {
-	if !valid.MatchString(c.Package) || m.Distro != "arch" {
-		return fmt.Errorf("недопустимый пакет или платформа")
+	cmd, err := m.Command(c)
+	if err != nil {
+		return err
 	}
-	var err error
-	switch c.Manager {
-	case "pacman":
-		err = m.Run(ctx, true, "sudo", "pacman", "-S", "--needed", "--", c.Package)
-	case "yay":
-		err = m.Run(ctx, true, "yay", "-S", "--aur", "--needed", "--", c.Package)
-	default:
-		return fmt.Errorf("неизвестный менеджер пакетов")
-	}
+	err = m.Run(ctx, true, cmd[0], cmd[1:]...)
 	if err != nil {
 		return err
 	}

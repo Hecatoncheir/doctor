@@ -51,7 +51,7 @@ func (s System) Checked(p Plan, scope string, upgrade bool) Plan {
 		if err != nil {
 			return fmt.Errorf("не удалось проверить результат: %w", err)
 		}
-		if after.Apply == nil {
+		if after.Apply == nil || scope == "managers" && s.Distro == "darwin" {
 			return nil
 		}
 		for _, item := range p.Details {

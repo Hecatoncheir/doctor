@@ -2,6 +2,8 @@
   "id": "en",
   "name": "English",
   "messages": {
+    "brew.refresh": "Homebrew will check and update itself and its catalogs after confirmation.",
+    "portable.update": "Update packages",
     "operation.risk": "risk",
     "operation.rights": "rights",
     "risk.medium": "medium",

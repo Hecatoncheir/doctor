@@ -21,7 +21,7 @@ func main() {
 		Name:        "Оперативная память",
 		Version:     "1.2.0",
 		Recommended: true,
-		Platforms:   []string{"linux"},
+		Platforms:   []string{"linux", "windows", "darwin"},
 		Requires:    []string{"system.memory"},
 	})
 }

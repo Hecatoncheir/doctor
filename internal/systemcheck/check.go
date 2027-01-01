@@ -22,6 +22,11 @@ func Register(id, name, en string) {
 		Requires: []string{id}, Execution: &sdk.Execution{Cost: "periodic"},
 		Translations: sdk.Translations{"en": words}, Run: func(in sdk.Input) sdk.Result { return evaluate(in, id) },
 	}
+	if id == "system.journal" {
+		check.Platforms = []string{"linux", "windows", "darwin"}
+		words["windows.events"] = "Errors in up to 5000 recent System events"
+		words["darwin.events"] = "Errors and faults in the last two minutes"
+	}
 	if id != "system.boot" && id != "system.boot.slow" {
 		check.Monitoring = &sdk.Monitoring{Supported: true, Interval: 300}
 	}
@@ -81,7 +86,14 @@ func Events(in sdk.Input, id string) sdk.Result {
 		total += g.Count
 		details = append(details, fmt.Sprintf("%s × %d · %s — %s", g.Kind, g.Count, g.First, g.Last))
 	}
-	r := counted(in.Text("events", "События в последних 5000 записях текущей загрузки"), total)
+	label := in.Text("events", "События в последних 5000 записях текущей загрузки")
+	switch in.OS {
+	case "windows":
+		label = in.Text("windows.events", "Ошибки среди последних 5000 событий System")
+	case "darwin":
+		label = in.Text("darwin.events", "Ошибки и сбои за последние две минуты")
+	}
+	r := counted(label, total)
 	if id == "hardware.usb.events" && total > 0 {
 		r.Status = "INFO"
 		for _, event := range v {

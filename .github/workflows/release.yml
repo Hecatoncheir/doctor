@@ -104,8 +104,42 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
+  portability:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-26
+            binary: doctor-minimal-darwin-arm64
+          - os: windows-2025
+            binary: doctor-minimal-windows-amd64.exe
+          - os: ubuntu-24.04-arm
+            binary: doctor-minimal-linux-arm64
+          - os: ubuntu-24.04
+            binary: doctor-minimal-linux-amd64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: binaries
+          path: dist
+      - name: Проверить модули, профиль, системный том и локализацию
+        run: python3 packaging/portable.py "${{ matrix.binary }}"
+      - name: Проверить Debian и Fedora без прав root
+        if: matrix.os == 'ubuntu-24.04'
+        run: |
+          for image in debian:13 fedora:44; do
+            docker run --rm --user 10001:10001 --network none \
+              -v "$PWD/dist:/dist:ro" -v "$PWD/packaging:/test:ro" "$image" bash /test/portable-linux.sh
+          done
+
   release:
-    needs: [windows, macos]
+    needs: [windows, macos, portability]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:

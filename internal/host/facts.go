@@ -23,6 +23,9 @@ type System struct {
 
 func Detect() System {
 	s := System{OS: runtime.GOOS, Arch: runtime.GOARCH}
+	if s.OS == "windows" || s.OS == "darwin" {
+		s.Distro = s.OS
+	}
 	if s.OS == "linux" {
 		data, _ := os.ReadFile("/etc/os-release")
 		for line := range strings.Lines(string(data)) {
@@ -138,7 +141,7 @@ func (s *Sample) read(ctx context.Context, name string) (any, error) {
 		return space()
 	}
 	if s.OS != "linux" {
-		return nil, fmt.Errorf("для этой ОС нет источника данных")
+		return platformFact(ctx, s.OS, name)
 	}
 	if strings.HasPrefix(name, "security.") {
 		return security(ctx, name)
