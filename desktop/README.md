@@ -6,9 +6,9 @@
 
 Выберите файл `Doctor-Desktop-…` в [GitHub Releases](https://github.com/Hecatoncheir/doctor/releases/latest). Закройте окно перед обновлением. Для проверки файла используйте `SHA256SUMS` из того же выпуска.
 
-- **Linux x86-64** с GTK 3 и графическим сеансом. Запустите `sh ./Doctor-Desktop-v1.3.0-linux-amd64.run`. Программа появится в меню приложений. Ядро находится в `~/.local/opt/doctor-desktop/doctor`.
-- **Windows x64**. Запустите `Doctor-Desktop-v1.3.0-windows-amd64-setup.exe`. Ядро находится в `%LOCALAPPDATA%\Programs\Doctor Desktop\doctor.exe`.
-- **macOS на Intel и Apple Silicon**. Откройте `Doctor-Desktop-v1.3.0-macos-universal.dmg`, перетащите приложение в «Программы» и запускайте его оттуда. Ядро находится в `Doctor Desktop.app/Contents/MacOS/doctor`.
+- **Linux x86-64** с GTK 3 и графическим сеансом. Запустите `sh ./Doctor-Desktop-v1.4.0-linux-amd64.run`. Программа появится в меню приложений. Ядро находится в `~/.local/opt/doctor-desktop/doctor`.
+- **Windows x64**. Запустите `Doctor-Desktop-v1.4.0-windows-amd64-setup.exe`. Ядро находится в `%LOCALAPPDATA%\Programs\Doctor Desktop\doctor.exe`.
+- **macOS на Intel и Apple Silicon**. Откройте `Doctor-Desktop-v1.4.0-macos-universal.dmg`, перетащите приложение в «Программы» и запускайте его оттуда. Ядро находится в `Doctor Desktop.app/Contents/MacOS/doctor`.
 
 Для Windows и macOS нет сертификатов издателя. Приложение не проходило нотариальную проверку Apple. Установщик Desktop обновляет окно и ядро вместе. Команда `doctor self-update` предназначена для отдельной установки CLI.
 

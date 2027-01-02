@@ -34,7 +34,7 @@
 | Автоматизировать диагностику | [Команды и JSON](#команды) · [Сервер MCP](mcp.md) |
 | Добавить проверку | [Модули WASM](#как-добавить-проверку) · [Go SDK](sdk/readme.md) · [Готовые модули](https://github.com/Hecatoncheir/doctor-checks) |
 
-В [Doctor v1.3.0](https://github.com/Hecatoncheir/doctor/releases/tag/v1.3.0) есть [105 встроенных проверок](#что-проверяется-сейчас). Больше всего проверок доступно в Arch Linux. В Windows и macOS можно проверить системный том, память, службы и журналы. [Поддержка других ОС](#поддержка-других-ос) зависит от доступных в системе источников данных.
+В [Doctor v1.4.0](https://github.com/Hecatoncheir/doctor/releases/tag/v1.4.0) есть [105 встроенных проверок](#что-проверяется-сейчас). Больше всего проверок доступно в Arch Linux. В Windows и macOS можно проверить системный том, память, службы и журналы. [Поддержка других ОС](#поддержка-других-ос) зависит от доступных в системе источников данных.
 
 Для диагностики контроллера запустите `doctor check hardware.dualsense`. Проверка различает ошибки CRC по USB, Bluetooth и при неизвестном подключении. Она показывает время и повторяемость за предыдущие загрузки. Ошибки Bluetooth выводятся отдельно, поскольку они могут относиться к другому устройству.
 
@@ -42,12 +42,12 @@
 
 Doctor написан на Go. Каждая проверка работает как отдельный модуль WebAssembly. Скопируйте файл `.wasm` в `checks/`, и при следующем запуске Doctor найдёт его автоматически.
 
-[Архитектура и протокол WASI](architecture.md) · [План разработки](todo.md) · [Результаты испытаний](docs/m10-verification.md) · [M13 · `main`](docs/m13-verification.md)
+[Архитектура и протокол WASI](architecture.md) · [План разработки](todo.md) · [Результаты испытаний](docs/m10-verification.md)
 
 <details>
-<summary>Что изменилось в v1.3.0 и на каком оборудовании ещё нужны испытания</summary>
+<summary>Что изменилось в v1.4.0 и на каком оборудовании ещё нужны испытания</summary>
 
-Мониторинг учитывает длительность нагрева NVMe. На Arch Linux можно оценить эффект очистки кешей по разделам и выбрать фрагменты для слияния файлов `.pacnew`. [Результаты проверки M12](docs/m12-verification.md). [Все изменения](changelog.md).
+Через MCP можно наблюдать за температурой до двух минут и видеть каждый замер в Doctor Desktop. В Linux Doctor отмечает успешный повторный запуск служб, проверяет влияние ожидания сети на загрузку и предлагает дальнейшие действия при нехватке места. [Результаты проверки M13](docs/m13-verification.md). [Все изменения](changelog.md).
 
 **Границы проверки оборудования.** Для этого выпуска ещё не проводилась сверка на физических [SATA SSD и HDD](https://github.com/Hecatoncheir/doctor/issues/30), [GPU AMD и Intel](https://github.com/Hecatoncheir/doctor/issues/34) и [машине с доступными счётчиками EDAC и таблицами SMBIOS](https://github.com/Hecatoncheir/doctor/issues/62). Доступные результаты и ограничения приведены в [отчёте об испытаниях](docs/m5-verification.md).
 
@@ -61,9 +61,9 @@ Doctor написан на Go. Каждая проверка работает к
 
 | ОС | Файл | Как установить |
 |---|---|---|
-| Linux x86-64 | `Doctor-Desktop-v1.3.0-linux-amd64.run` | Выполните `sh ./Doctor-Desktop-v1.3.0-linux-amd64.run` без sudo |
-| Windows x64 | `Doctor-Desktop-v1.3.0-windows-amd64-setup.exe` | Запустите установщик, затем выберите Doctor Desktop в меню «Пуск» |
-| macOS | `Doctor-Desktop-v1.3.0-macos-universal.dmg` | Перетащите Doctor Desktop в «Программы» |
+| Linux x86-64 | `Doctor-Desktop-v1.4.0-linux-amd64.run` | Выполните `sh ./Doctor-Desktop-v1.4.0-linux-amd64.run` без sudo |
+| Windows x64 | `Doctor-Desktop-v1.4.0-windows-amd64-setup.exe` | Запустите установщик, затем выберите Doctor Desktop в меню «Пуск» |
+| macOS | `Doctor-Desktop-v1.4.0-macos-universal.dmg` | Перетащите Doctor Desktop в «Программы» |
 
 **Для терминала** выберите установщик `Doctor-v…`. Он содержит обычную сборку со встроенными проверками. Для процессоров Intel и AMD выберите `amd64`, для 64-разрядных ARM — `arm64`.
 

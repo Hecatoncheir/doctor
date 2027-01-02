@@ -34,7 +34,7 @@ Use <kbd>↑</kbd> and <kbd>↓</kbd> to select a check. Press <kbd>→</kbd> to
 | Automate diagnostics | [Commands and JSON](#commands) · [MCP server](mcp.md) |
 | Add a check | [WASM modules](#add-a-check) · [Go SDK](sdk/readme.md) · [Ready-to-use modules](https://github.com/Hecatoncheir/doctor-checks) |
 
-[Doctor v1.3.0](https://github.com/Hecatoncheir/doctor/releases/tag/v1.3.0) includes [105 built-in checks](#built-in-checks). Arch Linux has the broadest coverage. On Windows and macOS, Doctor can check the system volume, memory, services, and logs. [Platform support](#other-operating-systems) depends on the data sources available on your system.
+[Doctor v1.4.0](https://github.com/Hecatoncheir/doctor/releases/tag/v1.4.0) includes [105 built-in checks](#built-in-checks). Arch Linux has the broadest coverage. On Windows and macOS, Doctor can check the system volume, memory, services, and logs. [Platform support](#other-operating-systems) depends on the data sources available on your system.
 
 Run `doctor check hardware.dualsense` to see CRC errors by connection type (USB, Bluetooth or unknown), time range and recurrence across previous boots. Other Bluetooth errors appear separately because they may involve a different device.
 
@@ -42,12 +42,12 @@ In a combined report, `system.kernel` shows INFO when all actionable events are 
 
 Doctor is written in Go. Each check runs as a separate WebAssembly module. Copy a `.wasm` file into `checks/` and Doctor will discover it the next time it starts.
 
-[Architecture and WASI protocol](architecture.md) · [Roadmap](todo.md) · [Test results](docs/m10-verification.md) (in Russian) · [M13 · `main`](docs/m13-verification.md)
+[Architecture and WASI protocol](architecture.md) · [Roadmap](todo.md) · [Test results](docs/m10-verification.md) (in Russian)
 
 <details>
-<summary>What's new in v1.3.0 and which hardware still needs testing</summary>
+<summary>What's new in v1.4.0 and which hardware still needs testing</summary>
 
-Monitoring tracks how long NVMe temperatures stay elevated. On Arch Linux you can preview the impact of cache cleanup per filesystem and select individual changes from `.pacnew` files. [M12 test results](docs/m12-verification.md) (in Russian). [Full changelog](changelog.md).
+Monitor temperatures for up to two minutes through MCP and see each reading in Doctor Desktop. On Linux, Doctor shows which services recovered, checks whether waiting for the network affected startup, and suggests next steps when disk space is low. [M13 test results](docs/m13-verification.md) (in Russian). [Full changelog](changelog.md).
 
 **Hardware coverage.** This release still needs validation on physical [SATA SSDs and HDDs](https://github.com/Hecatoncheir/doctor/issues/30), [AMD and Intel GPUs](https://github.com/Hecatoncheir/doctor/issues/34), and [a machine with accessible EDAC counters and SMBIOS tables](https://github.com/Hecatoncheir/doctor/issues/62). See the [test report](docs/m5-verification.md) for results and limitations.
 
@@ -61,9 +61,9 @@ Choose your interface on the [releases page](https://github.com/Hecatoncheir/doc
 
 | OS | File | Installation |
 |---|---|---|
-| Linux x86-64 | `Doctor-Desktop-v1.3.0-linux-amd64.run` | Run `sh ./Doctor-Desktop-v1.3.0-linux-amd64.run` without sudo |
-| Windows x64 | `Doctor-Desktop-v1.3.0-windows-amd64-setup.exe` | Run the installer and open Doctor Desktop from the Start menu |
-| macOS | `Doctor-Desktop-v1.3.0-macos-universal.dmg` | Drag Doctor Desktop to Applications |
+| Linux x86-64 | `Doctor-Desktop-v1.4.0-linux-amd64.run` | Run `sh ./Doctor-Desktop-v1.4.0-linux-amd64.run` without sudo |
+| Windows x64 | `Doctor-Desktop-v1.4.0-windows-amd64-setup.exe` | Run the installer and open Doctor Desktop from the Start menu |
+| macOS | `Doctor-Desktop-v1.4.0-macos-universal.dmg` | Drag Doctor Desktop to Applications |
 
 **For the terminal**, choose a `Doctor-v…` installer. It includes the standard build with built-in checks. Choose `amd64` for Intel or AMD processors and `arm64` for 64-bit ARM.
 
